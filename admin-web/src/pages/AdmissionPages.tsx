@@ -13,7 +13,8 @@ import {
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, apiGet, apiSend } from '../api/client';
-import { listAll } from '../api/resources';
+import { listAll, listEverything } from '../api/resources';
+import { ExportButton } from '../components/ExportButton';
 import { Modal, ModalActions } from '../components/Modal';
 import { smallButton } from '../components/ResourceSection';
 import { showToast } from '../components/Toaster';
@@ -24,6 +25,7 @@ import {
   PASSWORD_MIN_LENGTH,
   admissionDetailResponseSchema,
   admissionListResponseSchema,
+  admissionSummarySchema,
   admissionStatusLabels,
   classSchema,
   type AdmissionDetail,
@@ -104,9 +106,28 @@ export function AdmissionsPage() {
             admit to create the student's account.
           </p>
         </div>
-        <a href={`${welcomeUrl}/admission`} target="_blank" rel="noreferrer" className={smallButton}>
-          <ExternalLink size={14} aria-hidden="true" /> Admission form
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <ExportButton
+            fileName="admissions"
+            load={async () => [
+              ['Student', 'Class', 'Course', 'Parent', 'Mobile', 'Email', 'Stage', 'Follow up', 'Applied'],
+              ...(await listEverything('/admissions', admissionSummarySchema)).map((row) => [
+                row.studentName,
+                row.grade,
+                row.programme,
+                row.parentName,
+                row.phone,
+                row.email,
+                admissionStatusLabels[row.status],
+                row.nextFollowUpOn ?? '',
+                row.createdAt.slice(0, 10),
+              ]),
+            ]}
+          />
+          <a href={`${welcomeUrl}/admission`} target="_blank" rel="noreferrer" className={smallButton}>
+            <ExternalLink size={14} aria-hidden="true" /> Admission form
+          </a>
+        </div>
       </section>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7" role="group" aria-label="Stages">

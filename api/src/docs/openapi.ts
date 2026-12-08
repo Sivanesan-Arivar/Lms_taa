@@ -70,6 +70,7 @@ export const operations: Operation[] = [
   // ---- People
   { method: 'get', path: '/members', tag: 'Members', summary: 'List the academy\'s members, optionally by role', access: ADMIN, query: page, response: c.memberListResponseSchema },
   { method: 'post', path: '/members', tag: 'Members', summary: 'Add a member (creates the user when new)', access: ADMIN, body: c.createMemberRequestSchema, response: c.memberResponseSchema, status: 201 },
+  { method: 'post', path: '/members/import', tag: 'Members', summary: 'Add many students from spreadsheet rows, optionally into classes; each row is reported', access: ['ACADEMY_ADMIN'], body: c.importRequestSchema, response: c.importResultResponseSchema },
   { method: 'get', path: '/members/:id', tag: 'Members', summary: 'One member', access: ADMIN, response: c.memberResponseSchema },
   { method: 'patch', path: '/members/:id', tag: 'Members', summary: 'Change a member\'s name, role or status', access: ADMIN, body: c.updateMemberRequestSchema, response: c.memberResponseSchema },
   { method: 'get', path: '/audit-logs', tag: 'Members', summary: 'The academy\'s audit log, newest first', access: ADMIN, query: page, response: c.auditLogListResponseSchema },
@@ -102,6 +103,7 @@ export const operations: Operation[] = [
   // ---- Question bank and assessments
   { method: 'get', path: '/questions', tag: 'Assessments', summary: 'List questions with their answer keys', access: STAFF, query: page, response: c.questionListResponseSchema },
   { method: 'post', path: '/questions', tag: 'Assessments', summary: 'Add a question', access: STAFF, body: c.questionInputSchema, response: c.questionResponseSchema, status: 201 },
+  { method: 'post', path: '/questions/import', tag: 'Question bank', summary: 'Add many questions from spreadsheet rows; each row is checked and reported', access: STAFF, body: c.importRequestSchema, response: c.importResultResponseSchema },
   { method: 'patch', path: '/questions/:id', tag: 'Assessments', summary: 'Change a question (refused once a published assessment uses it)', access: STAFF, body: c.questionInputSchema, response: c.questionResponseSchema },
   { method: 'delete', path: '/questions/:id', tag: 'Assessments', summary: 'Delete an unused question', access: STAFF, status: 204 },
   { method: 'get', path: '/assessments', tag: 'Assessments', summary: 'List assessments', access: STAFF, query: page, response: c.assessmentListResponseSchema },
@@ -109,6 +111,7 @@ export const operations: Operation[] = [
   { method: 'get', path: '/assessments/:id', tag: 'Assessments', summary: 'An assessment with its questions and classes', access: STAFF, response: c.assessmentDetailResponseSchema },
   { method: 'patch', path: '/assessments/:id', tag: 'Assessments', summary: 'Change an assessment, its questions, classes or status (fixed once started)', access: STAFF, body: c.assessmentUpdateSchema, response: c.assessmentResponseSchema },
   { method: 'delete', path: '/assessments/:id', tag: 'Assessments', summary: 'Delete an assessment nobody has started', access: STAFF, status: 204 },
+  { method: 'get', path: '/assessments/:id/results', tag: 'Assessments', summary: 'Rank list with section scores, and topic accuracy across the class', access: STAFF, response: c.assessmentResultsResponseSchema },
   { method: 'get', path: '/assessments/:id/attempts', tag: 'Assessments', summary: 'Students\' attempts at an assessment', access: STAFF, response: c.attemptSummaryListResponseSchema },
   { method: 'get', path: '/attempts/:id', tag: 'Assessments', summary: 'One attempt with answers and the key, for marking', access: STAFF, response: c.attemptResponseSchema },
   { method: 'post', path: '/attempts/:id/grades', tag: 'Assessments', summary: 'Mark the written answers of an attempt', access: STAFF, body: c.gradeAttemptRequestSchema, response: c.attemptResponseSchema },
@@ -137,6 +140,23 @@ export const operations: Operation[] = [
   // ---- Welcome website
   { method: 'get', path: '/site/content', tag: 'Welcome website', summary: 'Everything the public welcome website shows and how it looks', access: 'public', response: c.siteContentResponseSchema },
   { method: 'put', path: '/site/content', tag: 'Welcome website', summary: 'Replace the welcome website content and design', access: 'system-admin', body: c.siteContentSchema, response: c.siteContentResponseSchema },
+
+  // ---- Homework images
+  { method: 'post', path: '/assignments/:id/images', tag: 'Assignments', summary: 'Add an image to the homework (the body is the image)', access: STAFF, body: 'file', response: c.assignmentResponseSchema, status: 201 },
+  { method: 'delete', path: '/assignments/:id/images/:imageId', tag: 'Assignments', summary: 'Remove an image from the homework', access: STAFF, status: 204 },
+  { method: 'post', path: '/student/assignments/:id/submission/images', tag: 'Student', summary: 'Add a photo of written work to the hand-in (the body is the image)', access: STUDENT, body: 'file', response: c.myAssignmentResponseSchema, status: 201 },
+  { method: 'delete', path: '/student/assignments/:id/submission/images/:imageId', tag: 'Student', summary: 'Remove a photo from the hand-in before it is marked', access: STUDENT, response: c.myAssignmentResponseSchema },
+  { method: 'get', path: '/homework-images/:id', tag: 'Assignments', summary: "A homework image: staff any; a student their class's homework and their own photos", access: [...STAFF, 'STUDENT'], response: 'file' },
+
+  // ---- Timetable
+  { method: 'get', path: '/timetable', tag: 'Timetable', summary: 'Weekly timetable slots, optionally for one class', access: STAFF, query: page, response: c.timetableSlotListResponseSchema },
+  { method: 'post', path: '/timetable', tag: 'Timetable', summary: 'Add a slot: class, day, times, subject, teacher, room, live class link', access: STAFF, body: c.timetableSlotInputSchema, response: c.timetableSlotResponseSchema, status: 201 },
+  { method: 'patch', path: '/timetable/:id', tag: 'Timetable', summary: 'Change a slot', access: STAFF, body: c.timetableSlotUpdateSchema, response: c.timetableSlotResponseSchema },
+  { method: 'delete', path: '/timetable/:id', tag: 'Timetable', summary: 'Remove a slot', access: STAFF, status: 204 },
+  { method: 'get', path: '/student/timetable', tag: 'Timetable', summary: "The student's weekly timetable, with live class links", access: STUDENT, response: c.myTimetableResponseSchema },
+
+  // ---- Marking
+  { method: 'get', path: '/marking/queue', tag: 'Marking', summary: 'Written exam answers and homework still waiting for a mark, oldest first', access: STAFF, response: c.markingQueueResponseSchema },
 
   // ---- Admissions
   { method: 'get', path: '/admissions/form', tag: 'Admissions', summary: 'Whether the website takes applications, and for which academy', access: 'public', response: c.admissionFormInfoResponseSchema },

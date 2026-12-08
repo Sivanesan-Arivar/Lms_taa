@@ -8,6 +8,7 @@ import {
 import { recordAudit } from '../../lib/audit.js';
 import { AppError } from '../../lib/errors.js';
 import { hashPassword } from '../../lib/password.js';
+import { generateToken } from '../../lib/tokens.js';
 import { forAcademy } from '../../lib/tenant.js';
 
 interface MemberRow {
@@ -82,7 +83,8 @@ export async function addMember(
 ): Promise<Member> {
   let user = await prisma.user.findUnique({ where: { email: input.email } });
   if (!user) {
-    const passwordHash = await hashPassword(input.password);
+    // Invited people get a random password nobody knows until they set their own from the email.
+    const passwordHash = await hashPassword(input.password ?? generateToken());
     try {
       user = await prisma.user.create({
         data: { email: input.email, fullName: input.fullName, passwordHash },

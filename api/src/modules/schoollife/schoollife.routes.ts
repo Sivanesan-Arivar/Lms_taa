@@ -5,6 +5,7 @@ import type { Env } from '../../config/env.js';
 import {
   ERROR_CODES,
   FILE_NAME_HEADER,
+  MAX_HOMEWORK_IMAGES,
   UPLOAD_TYPES,
   assignmentInputSchema,
   assignmentUpdateSchema,
@@ -91,10 +92,18 @@ export async function attendanceOverviewFor(db: TenantClient, studentMembershipI
   };
 }
 
-type SubmissionRow = Prisma.SubmissionGetPayload<object>;
+type SubmissionRow = Prisma.SubmissionGetPayload<object> & { images?: { id: string; originalName: string }[] };
+const toImages = (images: { id: string; originalName: string }[] | undefined) =>
+  (images ?? []).map((image) => ({ id: image.id, name: image.originalName }));
+const imageOrder = { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] };
+
+/** Image types a homework picture may have. */
+const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+
 const toSubmissionBody = (row: SubmissionRow, dueAt: Date) => ({
   id: row.id,
   text: row.text,
+  images: toImages(row.images),
   file:
     row.fileStoredName && row.fileOriginalName && row.fileMimeType && row.fileSizeBytes !== null
       ? { name: row.fileOriginalName, mimeType: row.fileMimeType, sizeBytes: row.fileSizeBytes }
@@ -116,7 +125,7 @@ export async function assignmentsFor(db: TenantClient, studentMembershipId: stri
   const rows = await db.assignment.findMany({
     where: assignmentVisibleTo(studentMembershipId),
     orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
-    include: { submissions: { where: { studentMembershipId } } },
+    include: { images: imageOrder, submissions: { where: { studentMembershipId }, include: { images: imageOrder } } },
   });
   return rows.map((row) => ({
     id: row.id,
@@ -124,6 +133,7 @@ export async function assignmentsFor(db: TenantClient, studentMembershipId: stri
     instructions: row.instructions,
     dueAt: row.dueAt.toISOString(),
     maxPoints: row.maxPoints,
+    images: toImages(row.images),
     submission: row.submissions[0] ? toSubmissionBody(row.submissions[0], row.dueAt) : null,
   }));
 }
@@ -311,6 +321,7 @@ export function schoolLifeRouter({ prisma, storage, env }: Deps): Router {
   // ------------------------------------------------------------------ assignments (staff)
   const assignmentInclude = {
     classes: { include: { classGroup: true } },
+    images: imageOrder,
     _count: { select: { submissions: true } },
   } satisfies Prisma.AssignmentInclude;
   type AssignmentRow = Prisma.AssignmentGetPayload<{ include: typeof assignmentInclude }>;
@@ -325,6 +336,7 @@ export function schoolLifeRouter({ prisma, storage, env }: Deps): Router {
     classes: row.classes.map((link) => ({ id: link.classGroup.id, name: link.classGroup.name })),
     submissionCount: row._count.submissions,
     toGradeCount,
+    images: toImages(row.images),
   });
 
   async function ungraded(db: TenantClient, ids: string[]): Promise<Map<string, number>> {
@@ -442,6 +454,7 @@ export function schoolLifeRouter({ prisma, storage, env }: Deps): Router {
   const submissionInclude = {
     assignment: true,
     student: { include: { user: true } },
+    images: imageOrder,
   } satisfies Prisma.SubmissionInclude;
   type FullSubmission = Prisma.SubmissionGetPayload<{ include: typeof submissionInclude }>;
   const toSubmission = (row: FullSubmission): Submission => ({
@@ -582,6 +595,131 @@ export function schoolLifeRouter({ prisma, storage, env }: Deps): Router {
     if (existing?.fileStoredName) await storage.remove(academyId, existing.fileStoredName);
     await audit(req, auth, 'submission.file_attached', 'Assignment', id);
     res.status(201).json({ data: await myAssignment(db, auth, id) });
+  });
+
+  // ------------------------------------------------------------------ homework images
+  /** Saves one uploaded image (the request body) and returns what describes it. Images only. */
+  async function saveImage(req: Request, academyId: string) {
+    const mimeType = (req.headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+    const extension = IMAGE_TYPES[mimeType];
+    if (!extension) throw invalid('Only images can be added here: a photo or a picture (JPG, PNG, WebP or GIF)');
+    const tooLarge = () => new AppError(413, ERROR_CODES.VALIDATION, `Images can be at most ${env.MAX_UPLOAD_MB} MB`);
+    if (Number(req.headers['content-length'] ?? 0) > maxBytes + DRAIN_BYTES) throw tooLarge();
+    let saved: { storedName: string; sizeBytes: number };
+    try {
+      saved = await storage.save(academyId, extension, req, maxBytes);
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw tooLarge();
+      throw error;
+    }
+    if (saved.sizeBytes === 0) {
+      await storage.remove(academyId, saved.storedName);
+      throw invalid('The image is empty');
+    }
+    return {
+      storedName: saved.storedName,
+      sizeBytes: saved.sizeBytes,
+      mimeType,
+      originalName: displayFileName(req.headers[FILE_NAME_HEADER], extension),
+    };
+  }
+
+  /** A teacher adds a picture to the homework (a diagram, a photo of the question). */
+  router.post('/assignments/:id/images', async (req, res) => {
+    const auth = requireRole(req, ...STAFF);
+    const { id } = idParam.parse(req.params);
+    const db = scope(auth);
+    await loadAssignment(db, id);
+    if ((await db.assignmentImage.count({ where: { assignmentId: id } })) >= MAX_HOMEWORK_IMAGES) {
+      throw invalid(`At most ${MAX_HOMEWORK_IMAGES} images on one assignment`);
+    }
+    const academyId = auth.membership.academyId;
+    const image = await saveImage(req, academyId);
+    try {
+      await db.assignmentImage.create({ data: { academyId, assignmentId: id, ...image } });
+    } catch (error) {
+      await storage.remove(academyId, image.storedName);
+      throw error;
+    }
+    await audit(req, auth, 'assignment.image_added', 'Assignment', id);
+    res.status(201).json({ data: await present(db, await loadAssignment(db, id)) });
+  });
+
+  router.delete('/assignments/:id/images/:imageId', async (req, res) => {
+    const auth = requireRole(req, ...STAFF);
+    const { id, imageId } = z.object({ id: z.uuid(), imageId: z.uuid() }).parse(req.params);
+    const db = scope(auth);
+    const image = await db.assignmentImage.findFirst({ where: { id: imageId, assignmentId: id } });
+    if (!image) throw notFound('Image');
+    await db.assignmentImage.deleteMany({ where: { id: imageId } });
+    await storage.remove(auth.membership.academyId, image.storedName);
+    await audit(req, auth, 'assignment.image_removed', 'Assignment', id);
+    res.status(204).end();
+  });
+
+  /** A student adds a photo of their written work (up to MAX_HOMEWORK_IMAGES); this hands the work in. */
+  router.post('/student/assignments/:id/submission/images', async (req, res) => {
+    const auth = requireRole(req, 'STUDENT');
+    const { id } = idParam.parse(req.params);
+    const db = scope(auth);
+    const { existing, key } = await ownSubmission(db, auth, id);
+    if (existing && (await db.submissionImage.count({ where: { submissionId: existing.id } })) >= MAX_HOMEWORK_IMAGES) {
+      throw invalid(`At most ${MAX_HOMEWORK_IMAGES} photos in one hand-in`);
+    }
+    const academyId = auth.membership.academyId;
+    const image = await saveImage(req, academyId);
+    try {
+      const submission = existing
+        ? await db.submission.update({ where: { id: existing.id }, data: { submittedAt: new Date() } })
+        : await db.submission.create({ data: { ...key, academyId } });
+      await db.submissionImage.create({ data: { academyId, submissionId: submission.id, ...image } });
+    } catch (error) {
+      await storage.remove(academyId, image.storedName);
+      throw error;
+    }
+    await audit(req, auth, 'submission.image_added', 'Assignment', id);
+    res.status(201).json({ data: await myAssignment(db, auth, id) });
+  });
+
+  router.delete('/student/assignments/:id/submission/images/:imageId', async (req, res) => {
+    const auth = requireRole(req, 'STUDENT');
+    const { id, imageId } = z.object({ id: z.uuid(), imageId: z.uuid() }).parse(req.params);
+    const db = scope(auth);
+    const { existing } = await ownSubmission(db, auth, id);
+    const image = existing ? await db.submissionImage.findFirst({ where: { id: imageId, submissionId: existing.id } }) : null;
+    if (!image) throw notFound('Image');
+    await db.submissionImage.deleteMany({ where: { id: imageId } });
+    await storage.remove(auth.membership.academyId, image.storedName);
+    await audit(req, auth, 'submission.image_removed', 'Assignment', id);
+    res.json({ data: await myAssignment(db, auth, id) });
+  });
+
+  /**
+   * One homework image. Staff: any in their academy. A student: images on homework set for
+   * their classes, and photos in their own hand-in only.
+   */
+  router.get('/homework-images/:id', async (req, res) => {
+    const auth = requireRole(req, ...STAFF, 'STUDENT');
+    const { id } = idParam.parse(req.params);
+    const db = scope(auth);
+    const student = auth.membership.role === 'STUDENT' ? auth.membership.id : null;
+    const onAssignment = await db.assignmentImage.findFirst({
+      where: { id, ...(student ? { assignment: assignmentVisibleTo(student) } : {}) },
+    });
+    const image =
+      onAssignment ??
+      (await db.submissionImage.findFirst({
+        where: { id, ...(student ? { submission: { studentMembershipId: student } } : {}) },
+      }));
+    if (!image) throw notFound('Image');
+    try {
+      await sendStoredFile(res, storage.resolve(auth.membership.academyId, image.storedName), {
+        mimeType: image.mimeType,
+        name: image.originalName,
+      });
+    } catch {
+      throw notFound('Image');
+    }
   });
 
   // ------------------------------------------------------------------ calendar

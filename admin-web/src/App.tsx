@@ -18,6 +18,7 @@ import { ReportsPage } from './pages/ReportsPage';
 import { AssignmentPage, AssignmentsPage, AttendancePage, CalendarPage } from './pages/SchoolLifePages';
 import { LoginPage } from './pages/session/LoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/session/PasswordPages';
+import { TimetablePage } from './pages/TimetablePage';
 import { WebsitePage } from './pages/WebsitePage';
 import { RequireSession } from './session/RequireSession';
 import { SessionProvider } from './session/SessionProvider';
@@ -51,6 +52,7 @@ export function App() {
             <Route path="assignments/:id" element={<AssignmentPage />} />
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="calendar" element={<CalendarPage />} />
+            <Route path="timetable" element={<TimetablePage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="settings" element={<ProfilePage />} />
             <Route path="audit-log" element={<AuditLogPage />} />

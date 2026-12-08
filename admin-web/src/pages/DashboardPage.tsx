@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { markingPath, useMarkingQueue } from '../api/marking';
 import { brand } from '../config/brand';
 import { useSession } from '../session/SessionProvider';
 import { AcademyStatsTiles } from './ReportsPage';
@@ -53,6 +54,36 @@ function QuickActions({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
+/** The teacher's first job: work waiting to be marked, one click from the start. */
+function MarkingBanner() {
+  const queue = useMarkingQueue();
+  const items = queue.data ?? [];
+  if (items.length === 0) return null;
+  const exams = items.filter((item) => item.kind === 'ATTEMPT').length;
+  const homework = items.length - exams;
+  return (
+    <section
+      aria-label="Waiting to be marked"
+      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-star bg-[#fff8ea] p-5"
+    >
+      <div>
+        <p className="text-base font-semibold text-ink">
+          {items.length} {items.length === 1 ? 'piece' : 'pieces'} of work waiting to be marked
+        </p>
+        <p className="mt-0.5 text-sm text-muted">
+          {exams} exam {exams === 1 ? 'answer' : 'answers'} · {homework} homework · oldest first, one after another
+        </p>
+      </div>
+      <Link
+        to={markingPath(items[0]!)}
+        className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-strong"
+      >
+        Start marking
+      </Link>
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const session = useSession();
   const membership = session.memberships.find((entry) => entry.id === session.activeMembershipId);
@@ -69,6 +100,7 @@ export function DashboardPage() {
       </section>
 
       {/* The numbers are an academy's; a platform administrator without one has none to show. */}
+      {membership && <MarkingBanner />}
       {membership && <QuickActions isAdmin={membership.role === 'ACADEMY_ADMIN'} />}
       {membership && <AcademyStatsTiles />}
 

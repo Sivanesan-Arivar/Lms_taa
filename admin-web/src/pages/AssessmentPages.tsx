@@ -4,13 +4,18 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, apiGet, apiSend } from '../api/client';
 import { listAll } from '../api/resources';
+import { ImportDialog, questionImport } from '../components/ImportDialog';
 import { Modal, ModalActions } from '../components/Modal';
 import { ResourceSection, smallButton } from '../components/ResourceSection';
 import { SetupSteps } from '../components/SetupSteps';
 import { showToast } from '../components/Toaster';
+import { downloadCsv, fileSafe } from '../lib/csv';
+import { markingPath, useMarkNext, useMarkingQueue } from '../api/marking';
 import {
+  MARKING_PRESETS,
   QUESTION_TYPES,
   assessmentDetailResponseSchema,
+  assessmentResultsResponseSchema,
   assessmentSchema,
   assignmentSchema,
   attemptResponseSchema,
@@ -91,6 +96,11 @@ function QuestionForm(props: {
   const [text, setText] = useState(initial?.text ?? '');
   const [subjectId, setSubjectId] = useState(initial?.subject?.id ?? '');
   const [points, setPoints] = useState(String(initial?.points ?? 1));
+  const [negativePoints, setNegativePoints] = useState(String(initial?.negativePoints ?? 0));
+  const [topic, setTopic] = useState(initial?.topic ?? '');
+  const [numericAnswer, setNumericAnswer] = useState(initial?.numericAnswer === null || initial?.numericAnswer === undefined ? '' : String(initial.numericAnswer));
+  const [tolerance, setTolerance] = useState(String(initial?.tolerance ?? 0));
+  const preset = MARKING_PRESETS.find((item) => String(item.points) === points && String(item.negativePoints) === negativePoints)?.id ?? '';
   const isChoice = type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE';
   const [options, setOptions] = useState<string[]>(() =>
     initial && initial.type !== 'TRUE_FALSE' && initial.options.length > 0
@@ -108,7 +118,10 @@ function QuestionForm(props: {
         text,
         subjectId: subjectId || null,
         points: Number(points),
+        negativePoints: Number(negativePoints || 0),
+        topic: topic.trim(),
         ...(isChoice ? { options, correct } : type === 'TRUE_FALSE' ? { correct } : {}),
+        ...(type === 'NUMERIC' ? { numericAnswer: Number(numericAnswer.replace(',', '.')), tolerance: Number(tolerance || 0) } : {}),
       };
       if (initial) return apiSend('PATCH', `/questions/${initial.id}`, body);
       return apiSend('POST', '/questions', body, questionResponseSchema).then((created) =>
@@ -175,7 +188,40 @@ function QuestionForm(props: {
           </select>
         </label>
         <label className="block text-sm font-medium text-ink">
-          Points
+          Topic <span className="font-normal text-muted">(for topic analysis)</span>
+          <input
+            maxLength={80}
+            value={topic}
+            onChange={(event) => setTopic(event.target.value)}
+            placeholder="For example Thermodynamics"
+            className={inputClass}
+          />
+        </label>
+      </div>
+      <div className="mt-4 grid gap-4 rounded-xl bg-canvas p-4 sm:grid-cols-3">
+        <label className="block text-sm font-medium text-ink">
+          Marking scheme
+          <select
+            value={preset}
+            onChange={(event) => {
+              const chosen = MARKING_PRESETS.find((item) => item.id === event.target.value);
+              if (chosen) {
+                setPoints(String(chosen.points));
+                setNegativePoints(String(chosen.negativePoints));
+              }
+            }}
+            className={inputClass}
+          >
+            <option value="">Custom</option>
+            {MARKING_PRESETS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm font-medium text-ink">
+          Marks if right
           <input
             type="number"
             min={1}
@@ -185,6 +231,21 @@ function QuestionForm(props: {
             onChange={(event) => setPoints(event.target.value)}
             className={inputClass}
           />
+        </label>
+        <label className="block text-sm font-medium text-ink">
+          Marks off if wrong
+          <input
+            type="number"
+            min={0}
+            max={100}
+            required
+            value={negativePoints}
+            onChange={(event) => setNegativePoints(event.target.value)}
+            className={inputClass}
+          />
+          <span className="mt-1 block text-xs font-normal text-muted">
+            {type === 'SHORT_TEXT' ? 'Not used: a teacher marks written answers.' : 'A blank answer never loses marks.'}
+          </span>
         </label>
       </div>
       <label className="mt-4 block text-sm font-medium text-ink">
@@ -199,7 +260,37 @@ function QuestionForm(props: {
         />
       </label>
 
-      {type !== 'SHORT_TEXT' && (
+      {type === 'NUMERIC' && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-medium text-ink">
+            Correct answer
+            <input
+              required
+              inputMode="decimal"
+              value={numericAnswer}
+              onChange={(event) => setNumericAnswer(event.target.value)}
+              placeholder="For example 9.8"
+              className={inputClass}
+            />
+          </label>
+          <label className="block text-sm font-medium text-ink">
+            Allowed margin <span className="font-normal text-muted">(0: exact)</span>
+            <input
+              type="number"
+              min={0}
+              step="any"
+              value={tolerance}
+              onChange={(event) => setTolerance(event.target.value)}
+              className={inputClass}
+            />
+            <span className="mt-1 block text-xs font-normal text-muted">
+              For example 0.05 accepts 9.75 to 9.85 when the answer is 9.8.
+            </span>
+          </label>
+        </div>
+      )}
+
+      {type !== 'SHORT_TEXT' && type !== 'NUMERIC' && (
         <fieldset className="mt-4">
           <legend className="text-sm font-medium text-ink">
             Answer choices{' '}
@@ -271,6 +362,7 @@ function QuestionForm(props: {
 
 export function QuestionBankPage() {
   const queryClient = useQueryClient();
+  const [importing, setImporting] = useState(false);
   const list = useQuestions();
   const [editing, setEditing] = useState<Question | 'new' | null>(null);
   const remove = useMutation({
@@ -288,11 +380,17 @@ export function QuestionBankPage() {
           </h2>
           <p className="mt-1 text-sm text-muted">Questions are written once here and reused in assessments.</p>
         </div>
-        <button type="button" onClick={() => setEditing('new')} className={`${primaryButton} inline-flex items-center gap-2`}>
-          <Plus size={16} aria-hidden="true" /> Add question
-        </button>
+        <span className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setImporting(true)} className={`${smallButton} py-2`}>
+            Import from Excel
+          </button>
+          <button type="button" onClick={() => setEditing('new')} className={`${primaryButton} inline-flex items-center gap-2`}>
+            <Plus size={16} aria-hidden="true" /> Add question
+          </button>
+        </span>
       </div>
 
+      {importing && <ImportDialog spec={questionImport} onClose={() => setImporting(false)} />}
       {editing !== null && (
         <QuestionForm
           key={editing === 'new' ? 'new' : editing.id}
@@ -316,7 +414,9 @@ export function QuestionBankPage() {
             <div className="min-w-0 flex-1">
               <p className="whitespace-pre-line text-sm font-medium text-ink">{question.text}</p>
               <p className="mt-1 text-xs text-muted">
-                {questionTypeLabels[question.type]} · {question.points} point{question.points === 1 ? '' : 's'}
+                {questionTypeLabels[question.type]} · +{question.points}
+                {question.negativePoints > 0 ? ` / −${question.negativePoints}` : ''}
+                {question.topic ? ` · ${question.topic}` : ''}
                 {question.subject ? ` · ${question.subject.name}` : ''}
               </p>
               {question.options.length > 0 && (
@@ -430,6 +530,7 @@ export function AssessmentsPage() {
  * questions are marked automatically) and handed-in homework.
  */
 export function GradingPage() {
+  const queue = useMarkingQueue();
   const assessments = useQuery({
     queryKey: ['assessments'],
     queryFn: ({ signal }) => listAll('/assessments', assessmentSchema, signal),
@@ -507,6 +608,11 @@ export function GradingPage() {
           Everything students have handed in that needs a teacher. Choice questions in exams and quizzes are marked
           automatically; written answers and homework wait here.
         </p>
+        {(queue.data?.length ?? 0) > 0 && (
+          <Link to={markingPath(queue.data![0]!)} className={`${primaryButton} mt-4 inline-flex`}>
+            Start marking ({queue.data!.length} waiting)
+          </Link>
+        )}
         <p className="mt-3 text-sm font-medium text-ink">
           {assessments.isPending || assignments.isPending
             ? 'Counting…'
@@ -669,7 +775,8 @@ function QuestionPicker({ assessment }: { assessment: AssessmentDetail }) {
                 <span className="text-muted">{index + 1}.</span> {question.text}
               </p>
               <p className="mt-0.5 text-xs text-muted">
-                {questionTypeLabels[question.type]} · {question.points} pt{question.points === 1 ? '' : 's'}
+                {questionTypeLabels[question.type]} · +{question.points}
+                {question.negativePoints > 0 ? ` / −${question.negativePoints}` : ''}
               </p>
             </div>
             {!fixed && (
@@ -744,6 +851,133 @@ function QuestionPicker({ assessment }: { assessment: AssessmentDetail }) {
               ))}
             </ul>
           )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Rank list, section scores and topic accuracy for a mock test, with an Excel export. */
+function ResultsPanel({ assessmentId }: { assessmentId: string }) {
+  const { data, isPending, error } = useQuery({
+    queryKey: ['assessment', assessmentId, 'results'],
+    queryFn: ({ signal }) => apiGet(`/assessments/${assessmentId}/results`, assessmentResultsResponseSchema, { signal }),
+    retry: false,
+  });
+  if (isPending) return null;
+  if (error) {
+    return (
+      <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+        {errorText(error)}
+      </p>
+    );
+  }
+  const results = data.data;
+  if (results.rows.length === 0) return null;
+  const marked = results.rows.filter((row) => row.rank !== null).length;
+
+  const exportResults = () =>
+    downloadCsv(`${fileSafe(results.assessment.title)}-results`, [
+      ['Rank', 'Student', 'Email', 'Score', 'Out of', 'Percentile', 'Correct', 'Wrong', 'Blank', ...results.sections, 'Status'],
+      ...results.rows.map((row) => [
+        row.rank,
+        row.student.fullName,
+        row.student.email,
+        row.score,
+        row.maxScore,
+        row.percentile,
+        row.correct,
+        row.wrong,
+        row.unanswered,
+        ...row.sectionScores,
+        row.status === 'GRADED' ? 'Marked' : 'To mark',
+      ]),
+    ]);
+
+  return (
+    <section className="rounded-2xl border border-line bg-white" aria-labelledby="assessment-results">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+        <div>
+          <h2 id="assessment-results" className="text-base font-semibold text-ink">
+            Results and ranks
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            {marked} of {results.rows.length} marked · average {results.average ?? '–'} · highest {results.highest ?? '–'} of{' '}
+            {results.assessment.maxScore}
+          </p>
+        </div>
+        <button type="button" onClick={exportResults} className={smallButton}>
+          Export to Excel
+        </button>
+      </div>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Rank list</caption>
+          <thead className="border-y border-line bg-canvas text-xs uppercase tracking-wide text-muted">
+            <tr>
+              <th scope="col" className="px-5 py-3 font-medium">Rank</th>
+              <th scope="col" className="px-5 py-3 font-medium">Student</th>
+              <th scope="col" className="px-5 py-3 font-medium">Score</th>
+              <th scope="col" className="px-5 py-3 font-medium">Percentile</th>
+              <th scope="col" className="px-5 py-3 font-medium">Right / wrong / blank</th>
+              {results.sections.map((name) => (
+                <th key={name} scope="col" className="px-5 py-3 font-medium">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {results.rows.map((row) => (
+              <tr key={row.attemptId}>
+                <td className="px-5 py-3 font-semibold text-ink">{row.rank ?? '–'}</td>
+                <td className="px-5 py-3">
+                  <Link to={`/attempts/${row.attemptId}`} className="font-medium text-primary-strong hover:underline">
+                    {row.student.fullName}
+                  </Link>
+                  {row.status !== 'GRADED' && <span className="ml-2 text-xs text-danger">to mark</span>}
+                </td>
+                <td className="px-5 py-3 text-ink">
+                  {row.score ?? '–'} / {row.maxScore}
+                </td>
+                <td className="px-5 py-3 text-ink">{row.percentile ?? '–'}</td>
+                <td className="whitespace-nowrap px-5 py-3 text-ink">
+                  <span className="text-success">{row.correct}</span> / <span className="text-danger">{row.wrong}</span> /{' '}
+                  <span className="text-muted">{row.unanswered}</span>
+                </td>
+                {row.sectionScores.map((score, index) => (
+                  <td key={results.sections[index]} className="px-5 py-3 text-ink">
+                    {score}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {results.topics.length > 0 && (
+        <div className="border-t border-line p-5">
+          <h3 className="text-sm font-semibold text-ink">Topics, weakest first</h3>
+          <p className="mt-0.5 text-xs text-muted">Share of attempted answers that were right, across the class.</p>
+          <ul className="mt-3 space-y-2.5">
+            {results.topics.map((topic) => (
+              <li key={`${topic.subject}-${topic.name}`} className="grid grid-cols-[minmax(0,12rem)_1fr_3rem] items-center gap-3 text-sm">
+                <span className="truncate text-ink" title={`${topic.name} · ${topic.subject}`}>
+                  {topic.name} <span className="text-xs text-muted">· {topic.subject}</span>
+                </span>
+                <span className="progress-track" aria-hidden="true">
+                  <span
+                    className="progress-fill block"
+                    style={{
+                      width: `${topic.accuracy}%`,
+                      backgroundColor: topic.accuracy < 40 ? 'var(--color-danger)' : topic.accuracy < 70 ? 'var(--color-star)' : 'var(--color-success)',
+                    }}
+                  />
+                </span>
+                <span className="text-right font-medium text-ink">{topic.accuracy}%</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
@@ -873,6 +1107,7 @@ export function AssessmentEditorPage() {
 
       <QuestionPicker assessment={assessment} />
       <ClassPicker key={assessment.classes.map((group) => group.id).join()} assessment={assessment} />
+      <ResultsPanel assessmentId={assessment.id} />
       <AttemptList assessmentId={assessment.id} />
     </div>
   );
@@ -920,15 +1155,21 @@ export function AttemptGradingPage() {
     retry: false,
   });
   const [marks, setMarks] = useState<Record<string, string>>({});
+  const [onlyToMark, setOnlyToMark] = useState(true);
+  const markNext = useMarkNext();
   const save = useMutation({
-    mutationFn: (grades: { questionId: string; awarded: number }[]) =>
-      apiSend('POST', `/attempts/${id}/grades`, { grades }, attemptResponseSchema),
-    onSuccess: async (updated) => {
-      showToast('Marks saved');
+    mutationFn: (input: { grades: { questionId: string; awarded: number }[]; next: boolean }) =>
+      apiSend('POST', `/attempts/${id}/grades`, { grades: input.grades }, attemptResponseSchema),
+    onSuccess: async (updated, input) => {
+      showToast(`Marks saved for ${updated.data.student.fullName}`);
       queryClient.setQueryData(['attempt', id], updated);
       setMarks({});
-      await queryClient.invalidateQueries({ queryKey: ['assessments'] });
-      await queryClient.invalidateQueries({ queryKey: ['assessment', updated.data.assessment.id] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['assessments'] }),
+        queryClient.invalidateQueries({ queryKey: ['assessment', updated.data.assessment.id] }),
+        queryClient.invalidateQueries({ queryKey: ['marking-queue'] }),
+      ]);
+      if (input.next) await markNext(id);
     },
   });
 
@@ -947,14 +1188,19 @@ export function AttemptGradingPage() {
   const written = attempt.questions.filter((question) => question.type === 'SHORT_TEXT');
   const valueOf = (question: AttemptQuestion) => marks[question.id] ?? (question.awarded ?? '').toString();
 
+  const gradesNow = () =>
+    written
+      .filter((question) => valueOf(question) !== '')
+      .map((question) => ({ questionId: question.id, awarded: Number(valueOf(question)) }));
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    save.mutate(
-      written
-        .filter((question) => valueOf(question) !== '')
-        .map((question) => ({ questionId: question.id, awarded: Number(valueOf(question)) })),
-    );
+    // The submit button pressed says whether to move on to the next piece of work.
+    const next = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-next') === 'true';
+    save.mutate({ grades: gradesNow(), next });
   }
+  const shown = onlyToMark && written.length > 0 ? attempt.questions.filter((question) => question.type === 'SHORT_TEXT') : attempt.questions;
+  const canMark = written.length > 0 && attempt.status !== 'IN_PROGRESS';
 
   return (
     <form onSubmit={onSubmit} className="space-y-6">
@@ -976,14 +1222,28 @@ export function AttemptGradingPage() {
         </p>
       </section>
 
+      {written.length > 0 && written.length < attempt.questions.length && (
+        <label className="flex items-center gap-2.5 text-sm text-ink">
+          <input type="checkbox" checked={onlyToMark} onChange={(event) => setOnlyToMark(event.target.checked)} className="h-4 w-4 accent-primary" />
+          Show only the answers to mark ({written.length} of {attempt.questions.length}; the rest are marked automatically)
+        </label>
+      )}
+
       <ol className="space-y-4">
-        {attempt.questions.map((question, index) => (
+        {shown.map((question) => (
           <li key={question.id} className="rounded-2xl border border-line bg-white p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <p className="min-w-0 flex-1 whitespace-pre-line text-sm font-medium text-ink">
-                <span className="text-muted">{index + 1}.</span> {question.text}
+                <span className="text-muted">{attempt.questions.indexOf(question) + 1}.</span> {question.text}
               </p>
               {question.type === 'SHORT_TEXT' && attempt.status !== 'IN_PROGRESS' ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => setMarks({ ...marks, [question.id]: String(question.points) })} className={smallButton}>
+                    Full marks
+                  </button>
+                  <button type="button" onClick={() => setMarks({ ...marks, [question.id]: '0' })} className={smallButton}>
+                    0
+                  </button>
                 <label className="flex items-center gap-2 text-sm text-ink">
                   Marks
                   <input
@@ -997,6 +1257,7 @@ export function AttemptGradingPage() {
                   />
                   <span className="text-muted">/ {question.points}</span>
                 </label>
+                </div>
               ) : (
                 <span className="text-sm font-semibold text-ink">
                   {question.awarded ?? '–'} / {question.points}
@@ -1013,10 +1274,15 @@ export function AttemptGradingPage() {
           {errorText(save.error)}
         </p>
       )}
-      {written.length > 0 && attempt.status !== 'IN_PROGRESS' && (
-        <button type="submit" disabled={save.isPending} className={primaryButton}>
-          {save.isPending ? 'Saving…' : 'Save marks'}
-        </button>
+      {canMark && (
+        <div className="sticky bottom-0 z-10 -mx-3 flex flex-wrap justify-end gap-2 border-t border-line bg-white/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6">
+          <button type="submit" data-next="false" disabled={save.isPending} className={smallButton}>
+            Save marks
+          </button>
+          <button type="submit" data-next="true" disabled={save.isPending} className={primaryButton}>
+            {save.isPending ? 'Saving…' : 'Save and mark next'}
+          </button>
+        </div>
       )}
     </form>
   );

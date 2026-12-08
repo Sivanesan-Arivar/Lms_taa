@@ -6,14 +6,19 @@ import {
   assessmentInputSchema,
   assessmentUpdateSchema,
   gradeAttemptRequestSchema,
+  importQuestionRowSchema,
+  importRequestSchema,
   paginationQuerySchema,
   questionInputSchema,
   saveAnswerRequestSchema,
   type Assessment,
   type AssessmentDetail,
+  type AssessmentResults,
   type Attempt,
+  type AttemptAnalysis,
   type AttemptQuestion,
   type AttemptSummary,
+  type ImportResult,
   type MembershipRole,
   type MyAssessment,
   type Question,
@@ -23,6 +28,16 @@ import { recordAudit } from '../../lib/audit.js';
 import { AppError } from '../../lib/errors.js';
 import { forAcademy, type TenantClient } from '../../lib/tenant.js';
 import { requireRole, type AuthContext, type AuthMembership } from '../../middleware/auth.js';
+import {
+  awardFor,
+  breakdown,
+  outcomeOf,
+  outcomeOfMarked,
+  sectionName,
+  standing,
+  topicName,
+  type QuestionResult,
+} from './scoring.js';
 
 const STAFF: MembershipRole[] = ['ACADEMY_ADMIN', 'TEACHER'];
 const idParam = z.object({ id: z.uuid() });
@@ -51,6 +66,10 @@ const json = (value: unknown) => value as Prisma.InputJsonValue;
 /** Turns the submitted choices into stored options and the ids of the correct ones. */
 function buildAnswerKey(input: QuestionInput): { options: Option[]; correct: string[] } {
   if (input.type === 'SHORT_TEXT') return { options: [], correct: [] };
+  if (input.type === 'NUMERIC') {
+    if (input.numericAnswer === undefined) throw invalid('Give the correct numerical answer');
+    return { options: [], correct: [] };
+  }
 
   const options: Option[] =
     input.type === 'TRUE_FALSE'
@@ -69,12 +88,6 @@ function buildAnswerKey(input: QuestionInput): { options: Option[]; correct: str
   return { options, correct: picked.map((index) => options[index]!.id) };
 }
 
-/** True when the selection is exactly the set of correct options. */
-function isCorrect(selected: string[] | undefined, correct: string[]): boolean {
-  const chosen = new Set(selected ?? []);
-  return chosen.size === correct.length && correct.every((id) => chosen.has(id));
-}
-
 const questionInclude = {
   subject: true,
   assessments: { where: { assessment: { status: 'PUBLISHED' } }, take: 1 },
@@ -87,9 +100,22 @@ const toQuestion = (row: QuestionRow, points = row.points): Question => ({
   text: row.text,
   subject: row.subject ? { id: row.subject.id, name: row.subject.name } : null,
   points,
+  negativePoints: row.negativePoints,
+  topic: row.topic,
   options: asOptions(row.options),
   correct: asIds(row.correct),
+  numericAnswer: row.type === 'NUMERIC' ? row.numericAnswer : null,
+  tolerance: row.tolerance,
   locked: row.assessments.length > 0,
+});
+
+/** The marking fields of a question as stored, from what staff sent. */
+const markingData = (input: QuestionInput, fallbackPoints = 1) => ({
+  points: input.points ?? fallbackPoints,
+  negativePoints: input.negativePoints ?? 0,
+  topic: input.topic ?? '',
+  numericAnswer: input.type === 'NUMERIC' ? (input.numericAnswer ?? null) : null,
+  tolerance: input.type === 'NUMERIC' ? (input.tolerance ?? 0) : 0,
 });
 
 const assessmentInclude = {
@@ -117,14 +143,67 @@ const toAssessment = (row: AssessmentRow, toGradeCount: number): Assessment => (
 });
 
 const attemptInclude = {
-  assessment: { include: { questions: { orderBy: { position: 'asc' }, include: { question: true } } } },
+  assessment: {
+    include: { questions: { orderBy: { position: 'asc' }, include: { question: { include: { subject: true } } } } },
+  },
   answers: true,
   student: { include: { user: true } },
 } satisfies Prisma.AttemptInclude;
 type AttemptRow = Prisma.AttemptGetPayload<{ include: typeof attemptInclude }>;
 
+/** How each question of an attempt went, for sections, topics and counts. */
+function resultsOf(row: AttemptRow): QuestionResult[] {
+  const answers = new Map(row.answers.map((answer) => [answer.questionId, answer]));
+  return row.assessment.questions.map((link) => {
+    const answer = answers.get(link.questionId);
+    const outcome = outcomeOfMarked(
+      link.question.type,
+      outcomeOf(
+        {
+          type: link.question.type,
+          correct: asIds(link.question.correct),
+          numericAnswer: link.question.numericAnswer,
+          tolerance: link.question.tolerance,
+        },
+        answer ? asResponse(answer.response) : undefined,
+      ),
+      answer?.awarded ?? null,
+      link.points,
+    );
+    return {
+      section: sectionName(link.question.subject?.name),
+      topic: topicName(link.question.topic),
+      outcome,
+      awarded: answer?.awarded ?? 0,
+      points: link.points,
+    };
+  });
+}
+
+const count = (results: QuestionResult[], outcome: QuestionResult['outcome']) =>
+  results.filter((result) => result.outcome === outcome).length;
+
+/** A marked attempt's rank among every marked attempt of the same assessment, with its sections and topics. */
+function analysisOf(row: AttemptRow, allScores: number[]): AttemptAnalysis | null {
+  if (row.status !== 'GRADED' || row.score === null) return null;
+  const results = resultsOf(row);
+  const sections = [...breakdown(results, (result) => result.section).values()];
+  const topicSubject = new Map(results.map((result) => [result.topic, result.section]));
+  const topics = [...breakdown(results, (result) => result.topic).values()]
+    .map((topic) => ({ ...topic, subject: topicSubject.get(topic.name) ?? 'General' }))
+    .sort((a, b) => a.score / Math.max(a.maxScore, 1) - b.score / Math.max(b.maxScore, 1));
+  return {
+    ...standing(row.score, allScores),
+    correct: count(results, 'CORRECT'),
+    wrong: count(results, 'WRONG'),
+    unanswered: count(results, 'UNANSWERED'),
+    sections,
+    topics,
+  };
+}
+
 /** `reveal` adds the correct answers and the marks; never set it for an attempt still being sat. */
-function toAttempt(row: AttemptRow, reveal: boolean): Attempt {
+function toAttempt(row: AttemptRow, reveal: boolean, analysis: AttemptAnalysis | null = null): Attempt {
   const answers = new Map(row.answers.map((answer) => [answer.questionId, answer]));
   const questions: AttemptQuestion[] = row.assessment.questions.map((link) => {
     const answer = answers.get(link.questionId);
@@ -134,8 +213,17 @@ function toAttempt(row: AttemptRow, reveal: boolean): Attempt {
       text: link.question.text,
       options: asOptions(link.question.options),
       points: link.points,
+      negativePoints: link.negativePoints,
+      subject: link.question.subject?.name ?? null,
+      topic: link.question.topic,
       response: answer ? asResponse(answer.response) : null,
-      ...(reveal ? { correct: asIds(link.question.correct), awarded: answer?.awarded ?? null } : {}),
+      ...(reveal
+        ? {
+            correct: asIds(link.question.correct),
+            numericAnswer: link.question.type === 'NUMERIC' ? link.question.numericAnswer : null,
+            awarded: answer?.awarded ?? null,
+          }
+        : {}),
     };
   });
   return {
@@ -150,6 +238,7 @@ function toAttempt(row: AttemptRow, reveal: boolean): Attempt {
     score: reveal ? row.score : null,
     maxScore: row.maxScore,
     questions,
+    analysis: reveal ? analysis : null,
   };
 }
 
@@ -220,13 +309,64 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
         type: input.type,
         text: input.text,
         subjectId: input.subjectId ?? null,
-        points: input.points ?? 1,
+        ...markingData(input),
         options: json(key.options),
         correct: json(key.correct),
       },
     });
     await audit(req, auth, 'question.created', 'Question', created.id);
     res.status(201).json({ data: toQuestion(await loadQuestion(db, created.id)) });
+  });
+
+  /** Adds many questions at once from spreadsheet rows; subjects are matched by name. */
+  router.post('/questions/import', async (req, res) => {
+    const auth = requireRole(req, ...STAFF);
+    const { rows } = importRequestSchema.parse(req.body);
+    const db = scope(auth);
+    const subjects = await db.subject.findMany();
+    const subjectByName = new Map(subjects.map((subject) => [subject.name.trim().toLowerCase(), subject.id]));
+
+    const result: ImportResult = { created: 0, skipped: 0, rows: [] };
+    for (const [index, raw] of rows.entries()) {
+      const row = index + 1;
+      const skip = (message: string) => {
+        result.skipped += 1;
+        result.rows.push({ row, status: 'SKIPPED', message });
+      };
+      const parsed = importQuestionRowSchema.safeParse(raw);
+      if (!parsed.success) {
+        skip(parsed.error.issues.map((issue) => `${issue.path.join('.') || 'row'}: ${issue.message}`).join('; '));
+        continue;
+      }
+      const { subject, ...input } = parsed.data;
+      const subjectId = subject ? subjectByName.get(subject.toLowerCase()) : undefined;
+      if (subject && !subjectId) {
+        skip(`No subject named "${subject}". Add it under Academic Setup first.`);
+        continue;
+      }
+      let key: { options: Option[]; correct: string[] };
+      try {
+        key = buildAnswerKey(input);
+      } catch (error) {
+        skip(error instanceof AppError ? error.message : 'The answer is not valid');
+        continue;
+      }
+      const created = await db.question.create({
+        data: {
+          academyId: auth.membership.academyId,
+          type: input.type,
+          text: input.text,
+          subjectId: subjectId ?? null,
+          ...markingData(input),
+          options: json(key.options),
+          correct: json(key.correct),
+        },
+      });
+      result.created += 1;
+      result.rows.push({ row, status: 'CREATED', message: input.text.slice(0, 80) });
+      await audit(req, auth, 'question.imported', 'Question', created.id);
+    }
+    res.json({ data: result });
   });
 
   router.patch('/questions/:id', async (req, res) => {
@@ -246,7 +386,7 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
         type: input.type,
         text: input.text,
         subjectId: input.subjectId ?? null,
-        points: input.points ?? existing.points,
+        ...markingData(input, existing.points),
         options: json(key.options),
         correct: json(key.correct),
       },
@@ -307,6 +447,7 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
     const found = ids.length > 0 ? await db.question.findMany({ where: { id: { in: ids } } }) : [];
     if (found.length !== ids.length) throw notFound('Question');
     const pointsOf = new Map(found.map((question) => [question.id, question.points]));
+    const penaltyOf = new Map(found.map((question) => [question.id, question.negativePoints]));
     await db.assessmentQuestion.deleteMany({ where: { assessmentId } });
     if (ids.length > 0) {
       await db.assessmentQuestion.createMany({
@@ -316,6 +457,7 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
           questionId,
           position: index + 1,
           points: pointsOf.get(questionId) ?? 1,
+          negativePoints: penaltyOf.get(questionId) ?? 0,
         })),
       });
     }
@@ -483,14 +625,16 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
     const answers = new Map(row.answers.map((answer) => [answer.questionId, asResponse(answer.response)]));
     for (const link of row.assessment.questions) {
       const response = answers.get(link.questionId);
-      const awarded =
-        link.question.type === 'SHORT_TEXT'
-          ? response?.text?.trim()
-            ? null
-            : 0
-          : isCorrect(response?.selected, asIds(link.question.correct))
-            ? link.points
-            : 0;
+      const outcome = outcomeOf(
+        {
+          type: link.question.type,
+          correct: asIds(link.question.correct),
+          numericAnswer: link.question.numericAnswer,
+          tolerance: link.question.tolerance,
+        },
+        response,
+      );
+      const awarded = awardFor(outcome, link.points, link.negativePoints);
       await db.attemptAnswer.upsert({
         where: { attemptId_questionId: { attemptId: row.id, questionId: link.questionId } },
         create: {
@@ -514,6 +658,86 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
     });
     for (const row of expired) await finalize(db, row);
   }
+
+  /** Scores of every fully marked attempt of an assessment, for ranks and percentiles. */
+  async function markedScores(db: TenantClient, assessmentId: string): Promise<number[]> {
+    const rows = await db.attempt.findMany({
+      where: { assessmentId, status: 'GRADED' },
+      select: { score: true },
+    });
+    return rows.flatMap((row) => (row.score === null ? [] : [row.score]));
+  }
+
+  /** The attempt as its viewer may see it, with rank and analysis once it is fully marked. */
+  async function present(db: TenantClient, row: AttemptRow, reveal: boolean): Promise<Attempt> {
+    const analysis = reveal && row.status === 'GRADED' ? analysisOf(row, await markedScores(db, row.assessmentId)) : null;
+    return toAttempt(row, reveal, analysis);
+  }
+
+  /** The class's results: rank list with section scores, and topic accuracy across everyone. */
+  router.get('/assessments/:id/results', async (req, res) => {
+    const db = scope(requireRole(req, ...STAFF));
+    const { id } = idParam.parse(req.params);
+    const assessment = await loadAssessment(db, id);
+    await closeExpired(db, { assessmentId: id });
+    const rows = await db.attempt.findMany({
+      where: { assessmentId: id, status: { not: 'IN_PROGRESS' } },
+      include: attemptInclude,
+      orderBy: [{ score: { sort: 'desc', nulls: 'last' } }, { submittedAt: 'asc' }, { id: 'asc' }],
+    });
+    const scores = rows.flatMap((row) => (row.status === 'GRADED' && row.score !== null ? [row.score] : []));
+    const sections: string[] = [];
+    for (const link of assessment.questions) {
+      const name = sectionName(link.question.subject?.name);
+      if (!sections.includes(name)) sections.push(name);
+    }
+
+    const everyone: QuestionResult[] = [];
+    const data: AssessmentResults = {
+      assessment: {
+        id: assessment.id,
+        title: assessment.title,
+        maxScore: assessment.questions.reduce((sum, link) => sum + link.points, 0),
+      },
+      sections,
+      rows: rows.map((row) => {
+        const results = resultsOf(row);
+        const graded = row.status === 'GRADED' && row.score !== null;
+        if (graded) everyone.push(...results);
+        const bySection = breakdown(results, (result) => result.section);
+        const place = graded ? standing(row.score!, scores) : null;
+        return {
+          attemptId: row.id,
+          rank: place?.rank ?? null,
+          percentile: place?.percentile ?? null,
+          student: { membershipId: row.student.id, fullName: row.student.user.fullName, email: row.student.user.email },
+          status: row.status,
+          score: row.score,
+          maxScore: row.maxScore,
+          correct: count(results, 'CORRECT'),
+          wrong: count(results, 'WRONG'),
+          unanswered: count(results, 'UNANSWERED'),
+          sectionScores: sections.map((name) => bySection.get(name)?.score ?? 0),
+        };
+      }),
+      topics: (() => {
+        const subjectOf = new Map(everyone.map((result) => [result.topic, result.section]));
+        return [...breakdown(everyone, (result) => result.topic).values()]
+          .map((topic) => {
+            const attempted = topic.correct + topic.wrong;
+            return {
+              ...topic,
+              subject: subjectOf.get(topic.name) ?? 'General',
+              accuracy: attempted > 0 ? Math.round((topic.correct / attempted) * 100) : 0,
+            };
+          })
+          .sort((a, b) => a.accuracy - b.accuracy);
+      })(),
+      average: scores.length > 0 ? Math.round((scores.reduce((sum, value) => sum + value, 0) / scores.length) * 10) / 10 : null,
+      highest: scores.length > 0 ? Math.max(...scores) : null,
+    };
+    res.json({ data });
+  });
 
   router.get('/assessments/:id/attempts', async (req, res) => {
     const db = scope(requireRole(req, ...STAFF));
@@ -541,7 +765,7 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
     const db = scope(requireRole(req, ...STAFF));
     const { id } = idParam.parse(req.params);
     await closeExpired(db, { id });
-    res.json({ data: toAttempt(await loadAttempt(db, id), true) });
+    res.json({ data: await present(db, await loadAttempt(db, id), true) });
   });
 
   /** A teacher's marks for written answers. Choice questions are marked by the system only. */
@@ -569,7 +793,7 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
     }
     await settleScore(db, id);
     await audit(req, auth, 'attempt.graded', 'Attempt', id);
-    res.json({ data: toAttempt(await loadAttempt(db, id), true) });
+    res.json({ data: await present(db, await loadAttempt(db, id), true) });
   });
 
   // ------------------------------------------------------------------ student
@@ -645,7 +869,7 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
     if (!existing) throw notFound('Attempt');
     await closeExpired(db, { id: existing.id });
     const row = await loadAttempt(db, existing.id);
-    res.status(created ? 201 : 200).json({ data: toAttempt(row, row.status === 'GRADED') });
+    res.status(created ? 201 : 200).json({ data: await present(db, row, row.status === 'GRADED') });
   });
 
   router.get('/student/attempts/:id', async (req, res) => {
@@ -655,7 +879,7 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
     const mine = { studentMembershipId: auth.membership.id };
     await closeExpired(db, { ...mine, id });
     const row = await loadAttempt(db, id, mine);
-    res.json({ data: toAttempt(row, row.status === 'GRADED') });
+    res.json({ data: await present(db, row, row.status === 'GRADED') });
   });
 
   router.post('/student/attempts/:id/answers', async (req, res) => {
@@ -677,6 +901,8 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
     let response: ResponseValue;
     if (link.question.type === 'SHORT_TEXT') {
       response = { text: input.text ?? '' };
+    } else if (link.question.type === 'NUMERIC') {
+      response = { text: (input.text ?? '').trim().slice(0, 40) };
     } else {
       const allowed = new Set(asOptions(link.question.options).map((choice) => choice.id));
       const selected = [...new Set(input.selected ?? [])];
@@ -710,7 +936,7 @@ export function assessmentsRouter({ prisma }: { prisma: PrismaClient }): Router 
       await audit(req, auth, 'attempt.submitted', 'Attempt', id);
     }
     const after = await loadAttempt(db, id, mine);
-    res.json({ data: toAttempt(after, after.status === 'GRADED') });
+    res.json({ data: await present(db, after, after.status === 'GRADED') });
   });
 
   return router;

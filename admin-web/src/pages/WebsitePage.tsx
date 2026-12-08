@@ -598,6 +598,8 @@ function TabBody(props: { tab: TabId; draft: SiteContent; change: Change; setSec
             <Text label="Student option: detail" value={login.studentDetail} onChange={(studentDetail) => change('login', { studentDetail })} />
             <Text label="Parent option: name" value={login.guardianLabel} onChange={(guardianLabel) => change('login', { guardianLabel })} />
             <Text label="Parent option: detail" value={login.guardianDetail} onChange={(guardianDetail) => change('login', { guardianDetail })} />
+            <Text label="Teacher option: name" value={login.teacherLabel} onChange={(teacherLabel) => change('login', { teacherLabel })} />
+            <Text label="Teacher option: detail" value={login.teacherDetail} onChange={(teacherDetail) => change('login', { teacherDetail })} />
           </div>
           <Text label="Help text under the form" value={login.helpText} onChange={(helpText) => change('login', { helpText })} rows={2} />
           <Text
@@ -606,7 +608,7 @@ function TabBody(props: { tab: TabId; draft: SiteContent; change: Change; setSec
             onChange={(applyLabel) => change('login', { applyLabel })}
             hint="Shown under the sign-in form; it opens the admission form. Leave empty to hide it."
           />
-          <Toggle label="Show a small Staff login link" checked={login.showStaffLink} onChange={(showStaffLink) => change('login', { showStaffLink })} />
+          <Toggle label="Show a small link for the platform administrator" checked={login.showStaffLink} onChange={(showStaffLink) => change('login', { showStaffLink })} />
         </Panel>
       );
 

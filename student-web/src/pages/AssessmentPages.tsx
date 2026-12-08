@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { showToast } from '../components/Toaster';
 import { ArrowLeft, Check, Clock, FileCheck2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, apiGet, apiSend } from '../api/client';
 import {
@@ -10,6 +10,7 @@ import {
   type Attempt,
   type AttemptQuestion,
   type MyAssessment,
+  type AttemptAnalysis,
 } from '../contracts';
 
 const errorText = (error: unknown) =>
@@ -229,8 +230,23 @@ function formatClock(seconds: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}` : `${pad(minutes)}:${pad(seconds % 60)}`;
 }
 
-function QuestionCard(props: { attemptId: string; question: AttemptQuestion; index: number; open: boolean }) {
-  const { question, open } = props;
+/** Whether a response counts as answered (and so can gain or lose marks). */
+const isAnswered = (question: AttemptQuestion, selected: string[], text: string) =>
+  question.type === 'SHORT_TEXT' || question.type === 'NUMERIC' ? text.trim() !== '' : selected.length > 0;
+
+const marking = (question: AttemptQuestion) =>
+  question.type === 'SHORT_TEXT' || question.negativePoints === 0
+    ? `+${question.points}`
+    : `+${question.points} / −${question.negativePoints}`;
+
+function QuestionCard(props: {
+  attemptId: string;
+  question: AttemptQuestion;
+  index: number;
+  open: boolean;
+  onAnswered: (questionId: string, answered: boolean) => void;
+}) {
+  const { question, open, onAnswered } = props;
   const [selected, setSelected] = useState<string[]>(question.response?.selected ?? []);
   const [text, setText] = useState(question.response?.text ?? '');
   const save = useMutation({
@@ -249,12 +265,23 @@ function QuestionCard(props: { attemptId: string; question: AttemptQuestion; ind
     save.mutate({ selected: next });
   }
 
+  // Negative marking makes a blank answer safer than a guess, so a choice can be taken back.
+  function clear() {
+    setSelected([]);
+    save.mutate({ selected: [] });
+  }
+
+  const answered = isAnswered(question, selected, text);
+  useEffect(() => {
+    onAnswered(question.id, answered);
+  }, [onAnswered, question.id, answered]);
+
   // Written answers are saved shortly after the student stops typing, so nothing is lost
   // if the time runs out mid-sentence.
   const savedText = useRef(question.response?.text ?? '');
   const saveText = save.mutate;
   useEffect(() => {
-    if (!open || question.type !== 'SHORT_TEXT' || text === savedText.current) return;
+    if (!open || (question.type !== 'SHORT_TEXT' && question.type !== 'NUMERIC') || text === savedText.current) return;
     const timer = window.setTimeout(() => {
       savedText.current = text;
       saveText({ text });
@@ -265,18 +292,42 @@ function QuestionCard(props: { attemptId: string; question: AttemptQuestion; ind
   const revealed = question.correct !== undefined;
 
   return (
-    <li className="rounded-2xl border border-line bg-white p-5">
+    <li id={`question-${props.index + 1}`} className="scroll-mt-28 rounded-2xl border border-line bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 whitespace-pre-line text-sm font-medium text-ink">
           <span className="text-muted">{props.index + 1}.</span> {question.text}
         </p>
-        <span className="text-xs font-medium text-muted">
-          {revealed && question.awarded !== null && question.awarded !== undefined ? `${question.awarded} / ` : ''}
-          {question.points} point{question.points === 1 ? '' : 's'}
+        <span className="shrink-0 rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold text-ink" title="Marks for a right answer / taken off for a wrong one">
+          {revealed && question.awarded !== null && question.awarded !== undefined ? (
+            <span className={question.awarded < 0 ? 'text-danger' : question.awarded > 0 ? 'text-success' : 'text-muted'}>
+              {question.awarded > 0 ? `+${question.awarded}` : question.awarded} ·{' '}
+            </span>
+          ) : null}
+          {marking(question)}
         </span>
       </div>
 
-      {question.type === 'SHORT_TEXT' ? (
+      {question.type === 'NUMERIC' ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <label className="text-sm text-ink">
+            <span className="sr-only">Your answer to question {props.index + 1}</span>
+            <input
+              inputMode="decimal"
+              maxLength={40}
+              disabled={!open}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={open ? 'Type a number' : 'No answer given.'}
+              className="w-48 rounded-lg border border-line px-3 py-2 text-sm tabular-nums disabled:bg-canvas"
+            />
+          </label>
+          {revealed && question.numericAnswer !== null && question.numericAnswer !== undefined && (
+            <span className="text-sm text-ink">
+              Correct answer: <span className="font-semibold text-success">{question.numericAnswer}</span>
+            </span>
+          )}
+        </div>
+      ) : question.type === 'SHORT_TEXT' ? (
         <label className="mt-3 block text-sm text-ink">
           <span className="sr-only">Your answer to question {props.index + 1}</span>
           <textarea
@@ -327,9 +378,16 @@ function QuestionCard(props: { attemptId: string; question: AttemptQuestion; ind
       )}
 
       {open && (
-        <p className="mt-2 h-4 text-xs text-muted" aria-live="polite">
-          {save.isPending ? 'Saving…' : save.isSuccess ? 'Saved' : ''}
-        </p>
+        <div className="mt-2 flex min-h-6 items-center justify-between gap-3">
+          <p className="text-xs text-muted" aria-live="polite">
+            {save.isPending ? 'Saving…' : save.isSuccess ? 'Saved' : ''}
+          </p>
+          {question.type !== 'SHORT_TEXT' && question.type !== 'NUMERIC' && selected.length > 0 && (
+            <button type="button" onClick={clear} className="text-xs font-medium text-primary-strong hover:underline">
+              Clear response
+            </button>
+          )}
+        </div>
       )}
       {save.isError && (
         <p role="alert" className="mt-1 text-xs text-danger">
@@ -352,6 +410,10 @@ export function AttemptPage() {
   const attempt = data?.data;
   const secondsLeft = useSecondsLeft(attempt);
   const [confirming, setConfirming] = useState(false);
+  const [answered, setAnswered] = useState<Record<string, boolean>>({});
+  const onAnswered = useCallback((questionId: string, value: boolean) => {
+    setAnswered((current) => (current[questionId] === value ? current : { ...current, [questionId]: value }));
+  }, []);
 
   const submit = useMutation({
     mutationFn: () => apiSend('POST', `/student/attempts/${id}/submit`, {}, attemptResponseSchema),
@@ -453,17 +515,123 @@ export function AttemptPage() {
         </p>
       )}
 
-      <ol className="space-y-4">
-        {attempt.questions.map((question, index) => (
-          <QuestionCard
-            key={`${question.id}-${attempt.status}`}
-            attemptId={attempt.id}
-            question={question}
-            index={index}
-            open={open}
-          />
-        ))}
-      </ol>
+      {attempt.analysis && <Analysis analysis={attempt.analysis} />}
+
+      {attempt.status === 'IN_PROGRESS' && (
+        <nav aria-label="Question palette" className="rounded-2xl border border-line bg-white p-4">
+          <p className="text-xs text-muted">
+            {Object.values(answered).filter(Boolean).length} of {attempt.questions.length} answered. Tap a number to go to it.
+          </p>
+          <ol className="mt-3 flex flex-wrap gap-2">
+            {attempt.questions.map((question, index) => (
+              <li key={question.id}>
+                <a
+                  href={`#question-${index + 1}`}
+                  aria-label={`Question ${index + 1}${answered[question.id] ? ', answered' : ', not answered'}`}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-semibold ${
+                    answered[question.id] ? 'bg-success text-white' : 'border border-line bg-white text-ink hover:border-primary'
+                  }`}
+                >
+                  {index + 1}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
+
+      {sectionsOf(attempt.questions).map((section) => (
+        <section key={`${section.name}-${section.start}`} aria-label={section.name ?? 'Questions'} className="space-y-4">
+          {section.name && (
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-primary-strong">
+              {section.name} <span className="font-normal normal-case text-muted">· {section.questions.length} questions</span>
+            </h3>
+          )}
+          <ol className="space-y-4">
+            {section.questions.map((question, offset) => (
+              <QuestionCard
+                key={`${question.id}-${attempt.status}`}
+                attemptId={attempt.id}
+                question={question}
+                index={section.start + offset}
+                open={open}
+                onAnswered={onAnswered}
+              />
+            ))}
+          </ol>
+        </section>
+      ))}
     </div>
+  );
+}
+
+/** Consecutive questions of the same subject form a section (Physics, Chemistry, Biology…). */
+function sectionsOf(questions: AttemptQuestion[]) {
+  const sections: { name: string | null; start: number; questions: AttemptQuestion[] }[] = [];
+  questions.forEach((question, index) => {
+    const last = sections[sections.length - 1];
+    if (last && last.name === question.subject) last.questions.push(question);
+    else sections.push({ name: question.subject, start: index, questions: [question] });
+  });
+  return sections;
+}
+
+/** Rank, percentile, sections and topics of a marked attempt. */
+function Analysis({ analysis }: { analysis: AttemptAnalysis }) {
+  const tiles: [string, string | number, string][] = [
+    ['Rank', `${analysis.rank} of ${analysis.outOf}`, 'text-primary-strong'],
+    ['Percentile', analysis.percentile, 'text-primary-strong'],
+    ['Right', analysis.correct, 'text-success'],
+    ['Wrong', analysis.wrong, 'text-danger'],
+    ['Left blank', analysis.unanswered, 'text-muted'],
+  ];
+  return (
+    <section aria-label="Your analysis" className="space-y-4 rounded-2xl border border-line bg-white p-5">
+      <h3 className="text-base font-semibold text-ink">How you did</h3>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {tiles.map(([label, value, tone]) => (
+          <div key={label} className="rounded-xl bg-canvas p-3">
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className={`mt-0.5 text-xl font-semibold ${tone}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {analysis.sections.length > 1 && (
+        <div>
+          <h4 className="text-sm font-semibold text-ink">By subject</h4>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-3">
+            {analysis.sections.map((section) => (
+              <li key={section.name} className="rounded-xl border border-line p-3 text-sm">
+                <span className="font-medium text-ink">{section.name}</span>
+                <span className="mt-0.5 block text-ink">
+                  {section.score} / {section.maxScore}
+                </span>
+                <span className="text-xs text-muted">
+                  {section.correct} right · {section.wrong} wrong · {section.unanswered} blank
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {analysis.topics.length > 0 && (
+        <div>
+          <h4 className="text-sm font-semibold text-ink">Topics to work on first</h4>
+          <ul className="mt-2 divide-y divide-line">
+            {analysis.topics.slice(0, 8).map((topic) => (
+              <li key={`${topic.subject}-${topic.name}`} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <span className="font-medium text-ink">{topic.name}</span>{' '}
+                  <span className="text-xs text-muted">· {topic.subject}</span>
+                </span>
+                <span className={`shrink-0 font-semibold ${topic.score < 0 ? 'text-danger' : 'text-ink'}`}>
+                  {topic.score} / {topic.maxScore}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }

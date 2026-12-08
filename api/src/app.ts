@@ -27,6 +27,8 @@ import { reportsRouter } from './modules/reports/reports.routes.js';
 import { schoolLifeRouter } from './modules/schoollife/schoollife.routes.js';
 import { siteRouter } from './modules/site/site.routes.js';
 import { admissionsRouter } from './modules/admissions/admissions.routes.js';
+import { markingRouter } from './modules/marking/marking.routes.js';
+import { timetableRouter } from './modules/timetable/timetable.routes.js';
 import { membersRouter } from './modules/members/members.routes.js';
 
 export interface AppDeps {
@@ -100,7 +102,7 @@ export function createApp({ env, logger, checkDatabase, prisma, mailer }: AppDep
   v1.use(csrfProtection(env));
   v1.use(authRouter({ prisma, env, logger, mailer }));
   v1.use(academiesRouter({ prisma }));
-  v1.use(membersRouter({ prisma }));
+  v1.use(membersRouter({ prisma, mailer, logger, env }));
   v1.use(auditRouter({ prisma }));
   v1.use(academicsRouter({ prisma }));
   const storage = createStorage(env.UPLOAD_DIR);
@@ -110,6 +112,8 @@ export function createApp({ env, logger, checkDatabase, prisma, mailer }: AppDep
   v1.use(reportsRouter({ prisma }));
   v1.use(siteRouter({ prisma, logger }));
   v1.use(admissionsRouter({ prisma, env }));
+  v1.use(markingRouter({ prisma }));
+  v1.use(timetableRouter({ prisma }));
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

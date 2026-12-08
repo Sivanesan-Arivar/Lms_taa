@@ -28,7 +28,7 @@ function stub() {
       }
       if (url.includes('/assignments?')) {
         return page([
-          { id: 'h1', title: 'Essay on rivers', instructions: '', dueAt: '2026-12-09T10:00:00.000Z', maxPoints: 20, status: 'PUBLISHED', classes: [{ id: 'c1', name: '7B' }], submissionCount: 4, toGradeCount: 1 },
+          { id: 'h1', title: 'Essay on rivers', instructions: '', dueAt: '2026-12-09T10:00:00.000Z', maxPoints: 20, status: 'PUBLISHED', classes: [{ id: 'c1', name: '7B' }], submissionCount: 4, toGradeCount: 1, images: [] },
         ]);
       }
       if (url.includes('/classes/c1/students')) return json({ data: [{ membershipId: 's1', fullName: 'Kavya R', email: 'kavya@example.org' }], meta: { page: 1, pageSize: 100, total: 1 } });

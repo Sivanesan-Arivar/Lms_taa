@@ -64,6 +64,11 @@ Ordered by value to a NEET/JEE coaching academy.
 - **Enquiry / call-back form** for visitors who only want a call, without creating an account.
 - **Export to Excel (CSV)** and an **assigned counsellor** per application.
 
+**Built on the `dev` branch (9 December 2026):** NEET/JEE mock tests with negative marking,
+numerical answers, ranks, percentiles and topic analysis; teacher invitations by email, Teacher
+Login and the Marking queue; import of students and questions from Excel; exports to Excel;
+timetables with live class links; homework images from teachers and students. See GUIDE.md.
+
 ### 3.2 Exams built for NEET and JEE
 
 - **Mock tests in the real format**: subject sections (Physics, Chemistry, Biology/Maths),

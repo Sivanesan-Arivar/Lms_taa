@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { UserMinus, UserPlus, Users } from 'lucide-react';
+import { FileSpreadsheet, UserMinus, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError, apiGet } from '../api/client';
-import { createResource, deleteResource, listAll, updateResource } from '../api/resources';
+import { createResource, deleteResource, listAll, listEverything, updateResource } from '../api/resources';
+import { ExportButton } from '../components/ExportButton';
+import { ImportDialog, studentImport } from '../components/ImportDialog';
 import { Modal } from '../components/Modal';
 import { showToast } from '../components/Toaster';
 import { ResourceSection, smallButton, type Field } from '../components/ResourceSection';
@@ -340,12 +342,34 @@ export function UsersPage() {
   const own = activeMembership(session);
   const guardians = useMemberOptions('GUARDIAN');
   const students = useMemberOptions('STUDENT');
+  const [importing, setImporting] = useState(false);
 
   return (
     <div className="space-y-6">
+      {importing && <ImportDialog spec={studentImport} onClose={() => setImporting(false)} />}
       <ResourceSection
+        headerActions={
+          <>
+            <ExportButton
+              fileName="users"
+              load={async () => [
+                ['Name', 'Email', 'Role', 'Status', 'Added'],
+                ...(await listEverything('/members', memberSchema)).map((member) => [
+                  member.fullName,
+                  member.email,
+                  roleLabels[member.role],
+                  member.status === 'ACTIVE' ? 'Active' : 'Suspended',
+                  member.createdAt.slice(0, 10),
+                ]),
+              ]}
+            />
+            <button type="button" onClick={() => setImporting(true)} className={smallButton}>
+              <FileSpreadsheet size={14} aria-hidden="true" /> Import students
+            </button>
+          </>
+        }
         title="Users"
-        description={`People who belong to ${own?.academyName ?? 'your academy'}, with their role there.`}
+        description={`People who belong to ${own?.academyName ?? 'your academy'}, with their role there. Add a teacher with their email and they are emailed a link to set their password.`}
         path="/members"
         schema={memberSchema}
         queryKey={['members']}
@@ -365,7 +389,8 @@ export function UsersPage() {
             name: 'password',
             label: 'Initial password',
             type: 'password',
-            hint: `${passwordHint} Not used if this email already has an account.`,
+            optional: true,
+            hint: `Leave empty to email them a link to set their own password (best for teachers). Or ${passwordHint.charAt(0).toLowerCase()}${passwordHint.slice(1)}`,
           },
         ]}
         columns={[

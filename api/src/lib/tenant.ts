@@ -31,6 +31,9 @@ const TENANT_MODELS = new Set([
   'CalendarEvent',
   'AdmissionApplication',
   'AdmissionNote',
+  'TimetableSlot',
+  'AssignmentImage',
+  'SubmissionImage',
 ]);
 
 const WHERE_OPERATIONS = new Set([

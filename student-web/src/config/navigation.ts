@@ -2,6 +2,7 @@ import {
   Award,
   BookOpen,
   Calendar,
+  Clock,
   CalendarCheck,
   ClipboardList,
   FileCheck2,
@@ -37,6 +38,7 @@ export const navigation: NavGroup[] = [
     title: 'Schedule',
     items: [
       { label: 'Attendance', path: '/attendance', icon: CalendarCheck },
+      { label: 'Timetable', path: '/timetable', icon: Clock },
       { label: 'Calendar', path: '/calendar', icon: Calendar },
     ],
   },

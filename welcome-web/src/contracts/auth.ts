@@ -52,8 +52,11 @@ export const createMemberRequestSchema = z.object({
   email: emailSchema,
   fullName: fullNameSchema,
   role: membershipRoleSchema,
-  /** Initial password. Ignored when the email already belongs to an existing user. */
-  password: newPasswordSchema,
+  /**
+   * Initial password. Leave it out to email the person a link to set their own (an
+   * invitation). Ignored when the email already belongs to an existing user.
+   */
+  password: newPasswordSchema.optional(),
 });
 export type CreateMemberRequest = z.infer<typeof createMemberRequestSchema>;
 

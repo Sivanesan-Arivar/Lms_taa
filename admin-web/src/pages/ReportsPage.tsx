@@ -1,3 +1,4 @@
+import { ExportButton } from '../components/ExportButton';
 import { useQuery } from '@tanstack/react-query';
 import {
   Award,
@@ -179,6 +180,32 @@ export function ReportsPage() {
         </div>
         {classes.data && classes.data.rows.length === 0 && (
           <p className="px-5 py-10 text-center text-sm text-muted">Create a class first, under Classes.</p>
+        )}
+        {classId !== '' && (
+          <div className="flex justify-end px-5 pt-3">
+            <ExportButton
+              fileName="class-report"
+              load={async () => {
+                const report = (await apiGet(`/reports/classes/${classId}`, classReportResponseSchema)).data;
+                return [
+                  ['Student', 'Email', 'Attendance %', 'Present', 'Absent', 'Late', 'Excused', 'Tests taken', 'Test average %', 'Homework handed in', 'Homework average %'],
+                  ...report.rows.map((row) => [
+                    row.student.fullName,
+                    row.student.email,
+                    row.attendance.rate,
+                    row.attendance.present,
+                    row.attendance.absent,
+                    row.attendance.late,
+                    row.attendance.excused,
+                    row.assessments.taken,
+                    row.assessments.averagePercent,
+                    row.assignments.submitted,
+                    row.assignments.averagePercent,
+                  ]),
+                ];
+              }}
+            />
+          </div>
         )}
         {classId !== '' && <ClassReportTable classId={classId} />}
       </section>

@@ -107,6 +107,19 @@ describe('Login page', () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('http://localhost:5175/'));
   });
 
+  it('signs a teacher in with Teacher Login and opens the administration portal', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const navigate = vi.fn();
+    render(<LoginPage content={defaultSiteContent} navigate={navigate} />);
+
+    fireEvent.click(screen.getByRole('radio', { name: /Teacher Login/ }));
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: /Sign in/ }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('http://localhost:5173/'));
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body))).toMatchObject({ portal: 'admin' });
+  });
+
   it("shows the API's reason and stays on the page when sign-in is refused", async () => {
     const body = { error: { code: 'UNAUTHENTICATED', message: 'Email or password is incorrect' } };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 401 })));

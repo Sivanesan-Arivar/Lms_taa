@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ClipboardList, FileCheck2, Paperclip } from 'lucide-react';
+import { CalendarDays, Camera, ClipboardList, FileCheck2, Paperclip } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError, apiGet, apiSend, apiUpload, apiUrl } from '../api/client';
 import { Modal, ModalActions } from '../components/Modal';
@@ -15,6 +15,8 @@ import {
   type AttendanceStatus,
   type CalendarItem,
   type MyAssignment,
+  MAX_HOMEWORK_IMAGES,
+  type HomeworkImage,
 } from '../contracts';
 
 const errorText = (error: unknown) =>
@@ -166,10 +168,32 @@ function AssignmentCard({ item }: { item: MyAssignment }) {
       return done();
     },
   });
+  const addPhotos = useMutation({
+    mutationFn: async (files: File[]) => {
+      for (const file of files) {
+        await apiUpload(`/student/assignments/${item.id}/submission/images`, file, myAssignmentResponseSchema);
+      }
+      return files.length;
+    },
+    onSuccess: (count) => {
+      showToast(`${count} ${count === 1 ? 'photo' : 'photos'} added`);
+      return done();
+    },
+    onSettled: () => done(),
+  });
+  const removePhoto = useMutation({
+    mutationFn: (imageId: string) =>
+      apiSend('DELETE', `/student/assignments/${item.id}/submission/images/${imageId}`, undefined, myAssignmentResponseSchema),
+    onSuccess: () => {
+      showToast('Photo removed');
+      return done();
+    },
+  });
+  const photoInput = useRef<HTMLInputElement>(null);
   const status = assignmentStatus(item);
   const submission = item.submission;
   const locked = Boolean(submission?.gradedAt);
-  const error = handIn.error ?? attach.error;
+  const error = handIn.error ?? attach.error ?? addPhotos.error ?? removePhoto.error;
 
   return (
     <li className={`${card} p-5`}>
@@ -183,6 +207,8 @@ function AssignmentCard({ item }: { item: MyAssignment }) {
         <Pill tone={status.tone}>{status.label}</Pill>
       </div>
       {item.instructions && <p className="mt-3 whitespace-pre-wrap text-sm text-ink">{item.instructions}</p>}
+      {item.images.length > 0 && <ImageStrip images={item.images} label="Pictures from your teacher" />}
+      {submission && submission.images.length > 0 && <ImageStrip images={submission.images} label="Your photos" />}
 
       {submission?.file && (
         <a
@@ -260,6 +286,45 @@ function AssignmentCard({ item }: { item: MyAssignment }) {
                 className="mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink"
               />
             </label>
+            <div className="mt-4 rounded-xl border border-dashed border-line p-3">
+              <p className="text-sm font-medium text-ink">Photos of your written pages</p>
+              <p className="text-xs text-muted">Take a clear photo of each page. Up to {MAX_HOMEWORK_IMAGES}.</p>
+              {(submission?.images.length ?? 0) > 0 && (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {submission!.images.map((image) => (
+                    <li key={image.id} className="relative">
+                      <img src={apiUrl(`/homework-images/${image.id}`)} alt={image.name} className="h-20 w-20 rounded-lg border border-line object-cover" />
+                      <button
+                        type="button"
+                        disabled={removePhoto.isPending}
+                        onClick={() => removePhoto.mutate(image.id)}
+                        aria-label={`Remove ${image.name}`}
+                        className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-danger text-xs font-bold text-white"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <label className={`${quietButton} mt-2`}>
+                <Camera size={15} aria-hidden="true" />
+                {addPhotos.isPending ? 'Uploading…' : 'Add photos of your pages'}
+                <input
+                  ref={photoInput}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  multiple
+                  className="sr-only"
+                  disabled={addPhotos.isPending || (submission?.images.length ?? 0) >= MAX_HOMEWORK_IMAGES}
+                  onChange={(event) => {
+                    const files = [...(event.target.files ?? [])].slice(0, MAX_HOMEWORK_IMAGES - (submission?.images.length ?? 0));
+                    if (files.length > 0) addPhotos.mutate(files);
+                    if (photoInput.current) photoInput.current.value = '';
+                  }}
+                />
+              </label>
+            </div>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <label className={quietButton}>
                 <Paperclip size={15} aria-hidden="true" />
@@ -296,6 +361,24 @@ function AssignmentCard({ item }: { item: MyAssignment }) {
         </Modal>
       )}
     </li>
+  );
+}
+
+/** Small pictures that open full size in a new tab. */
+function ImageStrip({ images, label }: { images: HomeworkImage[]; label: string }) {
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <ul className="mt-1.5 flex flex-wrap gap-2">
+        {images.map((image) => (
+          <li key={image.id}>
+            <a href={apiUrl(`/homework-images/${image.id}`)} target="_blank" rel="noreferrer" title={image.name}>
+              <img src={apiUrl(`/homework-images/${image.id}`)} alt={image.name} className="h-20 w-20 rounded-lg border border-line object-cover hover:opacity-90" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

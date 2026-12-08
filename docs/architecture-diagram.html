@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LMS Architecture Drawing</title>
+<meta name="claude:search" content="An architecture drawing of a learning management system: five web portals behind one nginx reverse proxy, a modular Express and Prisma API, and a PostgreSQL database on an internal network. It looks like a ruled drawing sheet, with a large system diagram, the API request pipeline, a module index and a port table. Also known as a system diagram, deployment diagram or infrastructure map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, an engineer's drawing sheet for the team that runs it.
+   IDEA: a ruled architectural drawing sheet with a title block.
+   PICTURE: one large system drawing: people → proxy → portals + API → data network.
+   COLOUR and TYPE: stone ground, black ink, brick for the API (the hub); Schibsted Grotesk.
+   LAYOUT: title block, drawing full width, then pipeline, module index, ports table. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#ece8e2);
+--mute:light-dark(#5d5850,#a49d93);--rule:light-dark(#c9c4bb,#3b3631);--brick:light-dark(#c8371e,#ec6a4f);
+--brickbg:light-dark(#f6ddd6,#3a1f18);--edge:light-dark(#f2f0ec,#1c1a17);--data:light-dark(#e9e2d6,#26211b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h2{font-size:24px;line-height:1.2;margin:0 0 6px;font-weight:700}
+.lede{max-width:68ch;color:var(--mute);margin:0}
+.sheet{background:var(--panel);border:1.5px solid var(--ink);margin:28px 0 0}
+.tblock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1.5px solid var(--ink)}
+.tblock div{padding:10px 14px;border-inline-start:1px solid var(--rule);font-size:14px}
+.tblock div:first-child{border:0}
+.tblock b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.scroll{overflow-x:auto}
+.draw{padding:18px}
+.draw svg{display:block;width:100%;min-width:860px;height:auto;color:var(--ink)}
+figcaption{padding:12px 18px 16px;color:var(--mute);font-size:15px;max-width:90ch}
+svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif;fill:currentColor;font-size:13px}
+svg .t{font-weight:700;font-size:14px}
+svg .s{fill:var(--mute);font-size:12px}
+svg .box{fill:var(--panel);stroke:currentColor;stroke-width:1.5}
+svg .hub{fill:var(--brickbg);stroke:var(--brick);stroke-width:2}
+svg .hubt{fill:var(--brick)}
+svg .edge{fill:var(--edge);stroke:var(--mute);stroke-dasharray:6 5}
+svg .data{fill:var(--data);stroke:var(--mute);stroke-dasharray:6 5}
+svg .ln{stroke:currentColor;stroke-width:1.4;fill:none}
+svg .lnb{stroke:var(--brick);stroke-width:1.8;fill:none}
+svg .dash{stroke-dasharray:5 4}
+svg .lab{fill:var(--panel)}
+svg .arb{fill:var(--brick)}
+.pipe{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.pipe li{background:var(--panel);border:1.5px solid var(--ink);padding:10px 14px;font-size:15px;position:relative}
+.pipe li:last-child{border-color:var(--brick);color:var(--brick);font-weight:700}
+.pipe li:not(:last-child){margin-right:14px}
+.pipe li:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:50%;transform:translate(50%,-50%);color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:18px}
+.mod{background:var(--panel);padding:14px 16px}
+.mod b{display:block;font-size:16px}
+.mod code{font-size:13px;color:var(--brick)}
+.mod p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+table{width:100%;border-collapse:collapse;margin-top:18px;background:var(--panel)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);font-size:15px;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500;border-bottom:1.5px solid var(--ink)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+ul.facts{margin:14px 0 0;padding-left:20px}ul.facts li{margin:6px 0}
+code{overflow-wrap:anywhere}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}.tblock{grid-template-columns:repeat(2,minmax(0,1fr))}.tblock div:nth-child(3){border:0}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<section class="band"><div class="wrap">
+<h1>LMS_TAA: one proxy, five portals, one API</h1>
+<p class="lede">Every browser reaches the system through a single nginx proxy. The five portals are static React bundles. All data goes through one Express + Prisma API, the only service that can reach PostgreSQL.</p>
+
+<figure class="sheet">
+<div class="scroll draw">
+<svg viewBox="0 0 1200 680" role="img" aria-label="Users reach an nginx proxy over HTTPS. The proxy routes by host name to five frontends and the API. Only the API and the migrate job are on the internal data network with PostgreSQL and the uploads volume.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arb" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+
+<rect class="edge" x="236" y="52" width="484" height="596" rx="6"/>
+<text class="s" x="252" y="74">network: edge</text>
+<rect class="data" x="760" y="352" width="420" height="296" rx="6"/>
+<text class="s" x="776" y="374">network: data (internal only, no published ports)</text>
+
+<text class="s" x="30" y="74">Browsers</text>
+<g id="people"></g>
+
+<rect class="box" x="276" y="100" width="150" height="460" rx="4"/>
+<text class="t" x="351" y="300" text-anchor="middle">proxy</text>
+<text x="351" y="320" text-anchor="middle">nginx</text>
+<text class="s" x="351" y="342" text-anchor="middle">TLS · ports 80 / 443</text>
+<text class="s" x="351" y="360" text-anchor="middle">security headers</text>
+<text class="s" x="351" y="378" text-anchor="middle">routes by host name</text>
+
+<g id="fronts"></g>
+
+<rect class="hub" x="500" y="470" width="200" height="110" rx="4"/>
+<text class="t hubt" x="600" y="500" text-anchor="middle">api</text>
+<text x="600" y="520" text-anchor="middle">Node · Express · Prisma</text>
+<text class="s" x="600" y="540" text-anchor="middle">/api/v1 · 13 modules</text>
+<text class="s" x="600" y="558" text-anchor="middle">port 4000 · joins both networks</text>
+<path class="lnb" d="M426 525H500" marker-end="url(#arb)"/>
+<rect class="lab" x="432" y="506" width="62" height="14"/><text class="s" x="463" y="517" text-anchor="middle">api.domain</text>
+
+<path class="box" d="M800 420v56a80 14 0 0 0 160 0v-56"/>
+<ellipse class="box" cx="880" cy="420" rx="80" ry="14"/>
+<text class="t" x="880" y="456" text-anchor="middle">postgres 17</text>
+<text class="s" x="880" y="474" text-anchor="middle">volume: pgdata</text>
+
+<rect class="box" x="1010" y="410" width="150" height="76" rx="4"/>
+<text class="t" x="1085" y="440" text-anchor="middle">uploads</text>
+<text class="s" x="1085" y="460" text-anchor="middle">/app/uploads (bind)</text>
+<text class="s" x="1085" y="476" text-anchor="middle">media, submissions</text>
+
+<rect class="box dash" x="800" y="566" width="160" height="58" rx="4"/>
+<text class="t" x="880" y="590" text-anchor="middle">migrate</text>
+<text class="s" x="880" y="609" text-anchor="middle">one-shot job</text>
+
+<path class="lnb" d="M700 492H770Q790 492 790 472V460Q790 448 798 448" marker-end="url(#arb)"/>
+<rect class="lab" x="708" y="474" width="70" height="14"/><text class="s" x="743" y="485" text-anchor="middle">Prisma SQL</text>
+<path class="lnb" d="M700 545H1065Q1085 545 1085 525V488" marker-end="url(#arb)"/>
+<rect class="lab" x="975" y="528" width="96" height="14"/><text class="s" x="1023" y="539" text-anchor="middle">read / write files</text>
+<path class="ln dash" d="M880 566V492" marker-end="url(#ar)"/>
+<rect class="lab" x="886" y="500" width="94" height="14"/><text class="s" x="933" y="511" text-anchor="middle">migrate deploy</text>
+
+<rect class="box" x="840" y="160" width="200" height="66" rx="4"/>
+<text class="t" x="940" y="188" text-anchor="middle">SMTP mail</text>
+<text class="s" x="940" y="208" text-anchor="middle">Mailpit in development</text>
+<path class="ln" d="M680 470V280Q680 260 700 260H920Q940 260 940 240V228" marker-end="url(#ar)"/>
+<rect class="lab" x="752" y="253" width="150" height="14"/><text class="s" x="827" y="264" text-anchor="middle">password reset, invite mail</text>
+</svg>
+</div>
+<figcaption>Black arrows carry requests; brick arrows are the API's own traffic. Portals never talk to the database: their bundles call <code>api.&lt;domain&gt;</code> from the browser, and only <code>api</code> and <code>migrate</code> join the data network.</figcaption>
+<div class="tblock">
+<div><b>Project</b>Thamarai Achievers Academy LMS</div>
+<div><b>Drawing</b>System architecture, production</div>
+<div><b>Source</b><code>docker-compose.prod.yml</code>, <code>api/src/app.ts</code></div>
+<div><b>Date</b>8 Dec 2026</div>
+</div>
+</figure>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>How a request moves through the API</h2>
+<p class="lede">Middleware runs in this order in <code>api/src/app.ts</code> before any module sees the request. Health checks answer before authentication.</p>
+<ol class="pipe">
+<li>Request ID + logging</li><li>Helmet + CORS allow-list</li><li>Cookie parse</li><li>Authenticate session</li><li>Rate limit</li><li>CSRF check (unsafe methods)</li><li>Academy context + role check</li><li>Module route → service → Prisma</li>
+</ol>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>API modules</h2>
+<p class="lede">One deployable with one folder per module under <code>api/src/modules</code>. Each owns its routes, schemas and service layer.</p>
+<div class="grid" id="mods"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap two">
+<div>
+<h2>Where each part runs</h2>
+<table class="stack">
+<thead><tr><th>Service</th><th>Production host</th><th>Dev port</th></tr></thead>
+<tbody id="ports"></tbody>
+</table>
+</div>
+<div>
+<h2>Sign-in across portals</h2>
+<ul class="facts">
+<li>Server-side sessions in an HttpOnly cookie, one per portal (admin, student, guardian), shared under <code>.&lt;domain&gt;</code>. No tokens in localStorage.</li>
+<li>Only a SHA-256 hash of the session ID is stored, in the <code>Session</code> table.</li>
+<li>CSRF: double-submit token plus an Origin allow-list on every unsafe method.</li>
+<li>A portal is only a user interface. Every call is authorised by the session's user, academy membership and role, never by which portal sent it.</li>
+<li>Roles attach through <code>AcademyMembership</code>, so one person can be a teacher in one academy and a guardian in another.</li>
+</ul>
+</div>
+</div></section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const people=[['Visitor / applicant',130],['Admin / teacher',220],['Student',310],['Guardian',400]];
+document.getElementById('people').innerHTML=people.map(([n,y])=>
+`<rect class="box" x="30" y="${y-22}" width="170" height="44" rx="22"/><text x="115" y="${y+5}" text-anchor="middle">${esc(n)}</text>
+<path class="ln" d="M200 ${y}H276" marker-end="url(#ar)"/>`).join('')+
+`<text class="s" x="115" y="452" text-anchor="middle">all over HTTPS</text>`;
+const fronts=[['welcome-web','public site, login, admissions','domain',130],['admin-web','admin + teacher planner','admin.',210],['student-web','courses, tests, results','student.',290],['guardian-web','children, reports','guardian.',370]];
+document.getElementById('fronts').innerHTML=fronts.map(([n,d,h,y])=>
+`<rect class="box" x="500" y="${y-28}" width="200" height="56" rx="4"/><text class="t" x="516" y="${y-4}">${esc(n)}</text><text class="s" x="516" y="${y+15}">${esc(d)}</text>
+<path class="ln" d="M426 ${y}H500" marker-end="url(#ar)"/><rect class="lab" x="432" y="${y-19}" width="62" height="14"/><text class="s" x="463" y="${y-8}" text-anchor="middle">${esc(h)}</text>`).join('');
+const mods=[
+['auth','/auth','Sign-in, sessions, password reset'],
+['academies','/academies','Academies, settings, policy'],
+['academics','/classes, /subjects','Years, terms, classes, subjects'],
+['members','/members','Staff, students, guardians, memberships'],
+['admissions','/admissions','Applications from the welcome site, admit flow, notes'],
+['courses','/courses','Courses, lessons, enrolments, media'],
+['assessments','/assessments','Question banks, mock tests, attempts, scoring'],
+['marking','/marking','Teacher marking queue for mock tests'],
+['schoollife','/assignments, /calendar','Assignments, submissions, attendance, events'],
+['reports','/reports','Summaries, class reports, student and child overviews'],
+['site','/site/content','Editable public website content'],
+['audit','/audit-logs','Append-only audit trail'],
+['health','/health, /ready','Liveness and database readiness']];
+document.getElementById('mods').innerHTML=mods.map(([n,p,d])=>`<div class="mod"><b>${esc(n)}</b><code>${esc(p)}</code><p>${esc(d)}</p></div>`).join('');
+const ports=[['proxy (nginx)','ports 80 / 443','–'],['welcome-web','<domain>','5170'],['admin-web','admin.<domain>','5173'],['student-web','student.<domain>','5174'],['guardian-web','guardian.<domain>','5175'],['api','api.<domain>','4000'],['postgres','not published','127.0.0.1:5432'],['mailpit','development only','local']];
+document.getElementById('ports').innerHTML=ports.map(([s,h,p])=>`<tr><td>${esc(s)}</td><td>${esc(h)}</td><td class="n">${esc(p)}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>

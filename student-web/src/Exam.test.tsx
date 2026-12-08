@@ -36,6 +36,9 @@ function attempt(overrides: Partial<Attempt> = {}): Attempt {
           { id: 'o2', text: 'Four' },
         ],
         points: 2,
+        negativePoints: 0,
+        subject: null,
+        topic: '',
         response: null,
       },
     ],
@@ -86,7 +89,8 @@ describe('sitting an assessment', () => {
     renderAttempt();
 
     const timer = await screen.findByRole('timer', { name: 'Time left' });
-    expect(timer.textContent?.trim()).toMatch(/^(10:00|09:5\d)$/);
+    // About ten minutes; the sample is built a moment before the page reads it, so allow a second either way.
+    expect(timer.textContent?.trim()).toMatch(/^(10:0[01]|09:5\d)$/);
 
     fireEvent.click(screen.getByRole('radio', { name: 'Four' }));
     await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
@@ -128,5 +132,67 @@ describe('sitting an assessment', () => {
     expect(screen.getByLabelText('Correct answer')).toBeInTheDocument();
     expect(screen.getByLabelText('Your answer, not correct')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hand in' })).not.toBeInTheDocument();
+  });
+
+  it('shows +4/−1 marking, lets a choice be cleared, saves a numerical answer, and tracks answered questions', async () => {
+    const neet = attempt({
+      maxScore: 8,
+      questions: [
+        { id: 'q1', type: 'SINGLE_CHOICE', text: 'SI unit of force?', options: [{ id: 'o1', text: 'Joule' }, { id: 'o2', text: 'Newton' }], points: 4, negativePoints: 1, subject: 'Physics', topic: 'Laws of motion', response: null },
+        { id: 'q2', type: 'NUMERIC', text: 'g in m/s²?', options: [], points: 4, negativePoints: 1, subject: 'Physics', topic: 'Gravitation', response: null },
+      ],
+    });
+    const fetchMock = stub(neet, neet);
+    renderAttempt();
+
+    expect(await screen.findByRole('heading', { name: /Physics/ })).toBeInTheDocument();
+    expect(screen.getAllByText('+4 / −1')).toHaveLength(2);
+    const palette = screen.getByRole('navigation', { name: 'Question palette' });
+    expect(palette).toHaveTextContent('0 of 2 answered');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Newton' }));
+    await waitFor(() => expect(palette).toHaveTextContent('1 of 2 answered'));
+    expect(screen.getByRole('link', { name: 'Question 1, answered' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear response' }));
+    await waitFor(() => expect(palette).toHaveTextContent('0 of 2 answered'));
+    const bodies = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/answers')).map(([, init]) => JSON.parse(String(init?.body)));
+    await waitFor(() => expect(bodies()).toContainEqual({ questionId: 'q1', selected: [] }));
+
+    fireEvent.change(screen.getByLabelText('Your answer to question 2'), { target: { value: '9.8' } });
+    await waitFor(() => expect(bodies()).toContainEqual({ questionId: 'q2', text: '9.8' }), { timeout: 2000 });
+  });
+
+  it('shows rank, percentile, subjects and topics once marked', async () => {
+    const base = attempt();
+    const graded = attempt({
+      status: 'GRADED',
+      score: 7,
+      maxScore: 12,
+      submittedAt: new Date().toISOString(),
+      questions: [{ ...base.questions[0]!, response: { selected: ['o2'] }, correct: ['o2'], awarded: 4, points: 4, negativePoints: 1 }],
+      analysis: {
+        rank: 3,
+        outOf: 40,
+        percentile: 95,
+        correct: 2,
+        wrong: 1,
+        unanswered: 0,
+        sections: [
+          { name: 'Physics', score: 8, maxScore: 8, correct: 2, wrong: 0, unanswered: 0 },
+          { name: 'Chemistry', score: -1, maxScore: 4, correct: 0, wrong: 1, unanswered: 0 },
+        ],
+        topics: [{ name: 'Ionic equilibrium', subject: 'Chemistry', score: -1, maxScore: 4, correct: 0, wrong: 1, unanswered: 0 }],
+      },
+    });
+    stub(graded, graded);
+    renderAttempt();
+
+    const analysis = await screen.findByRole('region', { name: 'Your analysis' });
+    expect(analysis).toHaveTextContent('3 of 40');
+    expect(analysis).toHaveTextContent('95');
+    expect(analysis).toHaveTextContent('Chemistry');
+    expect(analysis).toHaveTextContent('Ionic equilibrium');
+    expect(screen.getByText('+4 ·')).toBeInTheDocument();
   });
 });

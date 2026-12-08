@@ -229,6 +229,7 @@ model ClassGroup {
   attendance   AttendanceSession[]
   assignments  AssignmentClass[]
   events       CalendarEvent[]
+  timetable    TimetableSlot[]
 
   @@unique([academyId, academicYearId, name])
   @@unique([academyId, id])
@@ -360,21 +361,30 @@ enum QuestionType {
   MULTIPLE_CHOICE
   TRUE_FALSE
   SHORT_TEXT
+  /// A number typed by the student (JEE numerical questions), marked against numeric_answer.
+  NUMERIC
 }
 
 model Question {
-  id        String       @id @default(uuid()) @db.Uuid
-  academyId String       @map("academy_id") @db.Uuid
-  subjectId String?      @map("subject_id") @db.Uuid
-  type      QuestionType
-  text      String
+  id             String       @id @default(uuid()) @db.Uuid
+  academyId      String       @map("academy_id") @db.Uuid
+  subjectId      String?      @map("subject_id") @db.Uuid
+  type           QuestionType
+  text           String
   /// [{ id, text }] for choice questions; empty for SHORT_TEXT.
-  options   Json         @default("[]")
+  options        Json         @default("[]")
   /// Ids of the correct options. Never sent to a student before the attempt is graded.
-  correct   Json         @default("[]")
-  points    Int          @default(1)
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  correct        Json         @default("[]")
+  points         Int          @default(1)
+  /// Marks taken off for a wrong answer (NEET/JEE negative marking). 0: no penalty. Blank answers lose nothing.
+  negativePoints Int          @default(0) @map("negative_points")
+  /// Free-text topic within the subject, for topic-wise analysis (for example "Thermodynamics").
+  topic          String       @default("")
+  /// NUMERIC only: the correct value and how far an answer may be from it.
+  numericAnswer  Float?       @map("numeric_answer")
+  tolerance      Float        @default(0)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   subject     Subject?             @relation(fields: [academyId, subjectId], references: [academyId, id], onDelete: Restrict)
   assessments AssessmentQuestion[]
@@ -413,11 +423,13 @@ model Assessment {
 }
 
 model AssessmentQuestion {
-  academyId    String @map("academy_id") @db.Uuid
-  assessmentId String @map("assessment_id") @db.Uuid
-  questionId   String @map("question_id") @db.Uuid
-  position     Int
-  points       Int
+  academyId      String @map("academy_id") @db.Uuid
+  assessmentId   String @map("assessment_id") @db.Uuid
+  questionId     String @map("question_id") @db.Uuid
+  position       Int
+  points         Int
+  /// Copied from the question when added, like points.
+  negativePoints Int    @default(0) @map("negative_points")
 
   assessment Assessment @relation(fields: [academyId, assessmentId], references: [academyId, id], onDelete: Cascade)
   /// A question that is used in an assessment cannot be deleted from the bank.
@@ -545,6 +557,7 @@ model Assignment {
 
   classes     AssignmentClass[]
   submissions Submission[]
+  images      AssignmentImage[]
 
   @@unique([academyId, id])
   @@index([academyId, dueAt])
@@ -583,6 +596,8 @@ model Submission {
 
   assignment Assignment        @relation(fields: [academyId, assignmentId], references: [academyId, id], onDelete: Restrict)
   student    AcademyMembership @relation(fields: [academyId, studentMembershipId], references: [academyId, id], onDelete: Restrict)
+
+  images SubmissionImage[]
 
   @@unique([assignmentId, studentMembershipId])
   @@unique([academyId, id])
@@ -682,4 +697,72 @@ model AdmissionNote {
 
   @@index([academyId, applicationId, createdAt])
   @@map("admission_notes")
+}
+
+// ---------------------------------------------------------------------------
+// Weekly timetable: when each class meets, for which subject, with whom, where, and the
+// link to the live online class if there is one. Tenant-owned.
+// ---------------------------------------------------------------------------
+model TimetableSlot {
+  id                  String   @id @default(uuid()) @db.Uuid
+  academyId           String   @map("academy_id") @db.Uuid
+  classGroupId        String   @map("class_group_id") @db.Uuid
+  /// 1 is Monday, 7 is Sunday.
+  weekday             Int
+  /// "HH:MM", 24-hour, in the academy's local time.
+  startTime           String   @map("start_time")
+  endTime             String   @map("end_time")
+  /// Subject and teacher are optional, checked in code to belong to the same academy.
+  subjectId           String?  @map("subject_id") @db.Uuid
+  teacherMembershipId String?  @map("teacher_membership_id") @db.Uuid
+  room                String   @default("")
+  /// https link to the live online class (Zoom, Google Meet, Teams…). Empty: in person only.
+  meetingUrl          String   @default("") @map("meeting_url")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  classGroup ClassGroup @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Cascade)
+
+  @@unique([academyId, id])
+  @@index([academyId, classGroupId, weekday])
+  @@map("timetable_slots")
+}
+
+// ---------------------------------------------------------------------------
+// Homework images: pictures a teacher adds to an assignment (diagrams, the question), and
+// photos of handwritten pages a student hands in. The bytes live in UPLOAD_DIR like other
+// files; each row owns one file.
+// ---------------------------------------------------------------------------
+model AssignmentImage {
+  id           String   @id @default(uuid()) @db.Uuid
+  academyId    String   @map("academy_id") @db.Uuid
+  assignmentId String   @map("assignment_id") @db.Uuid
+  storedName   String   @unique @map("stored_name")
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  assignment Assignment @relation(fields: [academyId, assignmentId], references: [academyId, id], onDelete: Cascade)
+
+  @@unique([academyId, id])
+  @@index([academyId, assignmentId])
+  @@map("assignment_images")
+}
+
+model SubmissionImage {
+  id           String   @id @default(uuid()) @db.Uuid
+  academyId    String   @map("academy_id") @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  storedName   String   @unique @map("stored_name")
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submission Submission @relation(fields: [academyId, submissionId], references: [academyId, id], onDelete: Cascade)
+
+  @@unique([academyId, id])
+  @@index([academyId, submissionId])
+  @@map("submission_images")
 }

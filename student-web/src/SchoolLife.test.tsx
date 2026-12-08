@@ -20,6 +20,7 @@ const essay: MyAssignment = {
   instructions: 'Write 200 words.',
   dueAt: inAWeek,
   maxPoints: 20,
+  images: [],
   submission: null,
 };
 const handedIn: MyAssignment = {
@@ -28,6 +29,7 @@ const handedIn: MyAssignment = {
     id: 'sub1',
     text: 'Rivers run to the sea.',
     file: null,
+    images: [],
     submittedAt: new Date().toISOString(),
     late: false,
     points: null,

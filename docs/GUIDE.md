@@ -275,6 +275,40 @@ Escape, the × button or a click outside closes it without saving (not while it 
 Course and assessment pages show a short checklist ("Add a lesson", "Upload a video or file",
 "Tick the classes", "Publish") so it is clear what is left before students can see them.
 
+### Mock tests (NEET / JEE)
+
+- **Questions** have a **topic**, **marks if right** and **marks off if wrong** (presets: NEET +4/−1,
+  JEE Main +4/−1, School +1). **Numerical answer** questions take a number, with an allowed
+  margin (for example 9.8 ± 0.05). The question's subject is its **section**.
+- **Marking:** right = +marks, wrong = −penalty, blank = 0. Written answers are marked by a teacher.
+- **Students** see the marking (+4 / −1) on each question, a **question palette** of answered
+  questions, subject sections, and **Clear response** (a blank never loses marks). Once marked they
+  see **rank, percentile**, right / wrong / blank, a score per subject, and topics to work on first.
+- **Staff:** each exam page has **Results and ranks**: the rank list with section scores, topic
+  accuracy across the class (weakest first) and **Export to Excel**.
+
+### Teachers
+
+- Add a teacher under **Users** with their email and **no password**: they are emailed a link
+  (valid 3 days) to set their own. Existing accounts get a notice instead.
+- Teachers sign in with **Teacher Login** on the website (or the administration portal).
+- **Marking** (menu): everything waiting, exams and homework, oldest first. **Start marking**
+  and **Save and mark next** go from one piece of work to the next; **Full marks** / **0** set a mark
+  in one tap; "Show only the answers to mark" hides automatically marked questions.
+
+### Import, export, timetable and homework images
+
+- **Import from Excel:** Users → **Import students** (name, email, class, optional password) and
+  Question Bank → **Import from Excel** (type, question, options A–F, correct, marks, negative
+  marks, margin, subject, topic). Download the template, fill it, choose the file, check the
+  preview, import; skipped rows are listed with the reason.
+- **Export to Excel:** Users, Admissions, a class report (Reports) and exam results.
+- **Timetable** (menu): each class's weekly slots with subject, teacher, room and a **live class
+  link**. Students see their week; from ten minutes before an online class a **Join live class**
+  button appears.
+- **Homework images:** teachers add **Pictures** to a homework; students add **photos of their
+  pages** when handing in (up to 10). Teachers see the photos on each hand-in and while marking.
+
 ### Admissions (academy administrators)
 
 **Admissions** in the menu is the admissions CRM:

@@ -32,7 +32,7 @@ export function createTestContext(overrides: Record<string, string> = {}): TestC
   const url = process.env.TEST_DATABASE_URL;
   if (!url) throw new Error('TEST_DATABASE_URL is not set');
 
-  const logger = pino({ level: 'silent' });
+  const logger = pino({ level: process.env.TEST_LOG_LEVEL ?? 'silent' });
   const database = createDatabase(logger, url);
   const env = loadEnv({
     NODE_ENV: 'test',

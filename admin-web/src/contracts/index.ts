@@ -12,3 +12,6 @@ export * from './schoollife.js';
 export * from './reports.js';
 export * from './site.js';
 export * from './admissions.js';
+export * from './marking.js';
+export * from './imports.js';
+export * from './timetable.js';

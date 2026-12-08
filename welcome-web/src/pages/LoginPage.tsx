@@ -1,9 +1,9 @@
-import { ArrowLeft, Eye, EyeOff, GraduationCap, LoaderCircle, UsersRound, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, GraduationCap, LoaderCircle, Presentation, UsersRound, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { apiUrl, portalUrls, staffLoginUrl } from '../config/portals';
 import { apiErrorSchema, type SiteContent } from '../contracts';
 
-type LoginPortal = 'student' | 'guardian';
+type LoginPortal = 'student' | 'guardian' | 'admin';
 
 interface LoginPageProps {
   content: SiteContent;
@@ -22,7 +22,9 @@ interface LoginPageProps {
 export function LoginPage({ content, navigate = (url) => window.location.assign(url) }: LoginPageProps) {
   const { brand, login } = content;
   const requested = new URLSearchParams(window.location.search).get('portal');
-  const [portal, setPortal] = useState<LoginPortal>(requested === 'guardian' ? 'guardian' : 'student');
+  const [portal, setPortal] = useState<LoginPortal>(
+    requested === 'guardian' ? 'guardian' : requested === 'teacher' || requested === 'admin' ? 'admin' : 'student',
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -32,6 +34,7 @@ export function LoginPage({ content, navigate = (url) => window.location.assign(
   const choices: { portal: LoginPortal; label: string; detail: string; icon: LucideIcon }[] = [
     { portal: 'student', label: login.studentLabel, detail: login.studentDetail, icon: GraduationCap },
     { portal: 'guardian', label: login.guardianLabel, detail: login.guardianDetail, icon: UsersRound },
+    { portal: 'admin', label: login.teacherLabel, detail: login.teacherDetail, icon: Presentation },
   ];
   const chosen = choices.find((choice) => choice.portal === portal) ?? choices[0]!;
 
@@ -65,7 +68,7 @@ export function LoginPage({ content, navigate = (url) => window.location.assign(
 
   return (
     <div className="login-page flex min-h-dvh flex-col items-center justify-center px-3 py-8 sm:px-4 sm:py-10">
-      <main className="login-card w-full max-w-lg rounded-2xl bg-white p-5 sm:p-9">
+      <main className="login-card w-full max-w-xl rounded-2xl bg-white p-5 sm:p-9">
         <a href="/" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-primary">
           <ArrowLeft size={14} aria-hidden="true" /> Back to website
         </a>
@@ -76,7 +79,7 @@ export function LoginPage({ content, navigate = (url) => window.location.assign(
           {login.subtitle && <p className="mt-1.5 text-sm text-muted">{login.subtitle}</p>}
         </div>
 
-        <div role="radiogroup" aria-label="Who is signing in" className="mt-7 grid grid-cols-2 gap-3">
+        <div role="radiogroup" aria-label="Who is signing in" className="mt-7 grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
           {choices.map(({ portal: value, label, detail, icon: Icon }) => (
             <button
               key={value}
@@ -87,7 +90,7 @@ export function LoginPage({ content, navigate = (url) => window.location.assign(
                 setPortal(value);
                 setError(null);
               }}
-              className={`login-choice rounded-xl border-2 border-line p-4 text-left ${portal === value ? 'is-chosen' : 'hover:border-primary'}`}
+              className={`login-choice rounded-xl border-2 border-line p-3.5 text-left ${portal === value ? 'is-chosen' : 'hover:border-primary'}`}
             >
               <span
                 className={`flex h-10 w-10 items-center justify-center rounded-lg ${
@@ -174,9 +177,9 @@ export function LoginPage({ content, navigate = (url) => window.location.assign(
         )}
         {login.showStaffLink && (
           <p className="mt-4 text-center text-xs text-muted">
-            Teacher or staff?{' '}
+            Platform administrator?{' '}
             <a href={staffLoginUrl} className="font-medium text-primary-strong hover:underline">
-              Staff login
+              Sign in here
             </a>
           </p>
         )}

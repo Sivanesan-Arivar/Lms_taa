@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarDays, ClipboardCheck, ClipboardList, FileCheck2, Paperclip } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ApiError, apiGet, apiSend, apiUrl } from '../api/client';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useMarkNext } from '../api/marking';
+import { ApiError, apiGet, apiSend, apiUpload, apiUrl } from '../api/client';
 import { listAll } from '../api/resources';
 import { Modal, ModalActions } from '../components/Modal';
 import { ResourceSection, smallButton } from '../components/ResourceSection';
@@ -21,6 +22,8 @@ import {
   type AttendanceStatus,
   type CalendarItem,
   type Submission,
+  MAX_HOMEWORK_IMAGES,
+  type HomeworkImage,
 } from '../contracts';
 
 const errorText = (error: unknown) =>
@@ -339,24 +342,38 @@ export function AssignmentsPage() {
   );
 }
 
-function SubmissionCard({ submission, maxPoints, assignmentId }: { submission: Submission; maxPoints: number; assignmentId: string }) {
+function SubmissionCard({
+  submission,
+  maxPoints,
+  assignmentId,
+  autoOpen = false,
+}: {
+  submission: Submission;
+  maxPoints: number;
+  assignmentId: string;
+  /** Opened from the marking queue: show the marking window straight away. */
+  autoOpen?: boolean;
+}) {
   const queryClient = useQueryClient();
   const [points, setPoints] = useState(submission.points === null ? '' : String(submission.points));
   const [feedback, setFeedback] = useState(submission.feedback);
-  const [marking, setMarking] = useState(false);
+  const [marking, setMarking] = useState(autoOpen);
+  const markNext = useMarkNext();
   const grade = useMutation({
-    mutationFn: () =>
+    mutationFn: (_next: boolean) =>
       apiSend('POST', `/submissions/${submission.id}/grade`, {
         points: Number(points),
         feedback: feedback.trim() || undefined,
       }),
-    onSuccess: async () => {
+    onSuccess: async (_data, next) => {
       showToast(`Mark saved for ${submission.student.fullName}`);
       setMarking(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['assignment', assignmentId] }),
         queryClient.invalidateQueries({ queryKey: ['assignments'] }),
+        queryClient.invalidateQueries({ queryKey: ['marking-queue'] }),
       ]);
+      if (next) await markNext(submission.id);
     },
   });
   const name = submission.student.fullName;
@@ -389,6 +406,7 @@ function SubmissionCard({ submission, maxPoints, assignmentId }: { submission: S
       {submission.text && (
         <p className="mt-3 whitespace-pre-wrap rounded-xl bg-canvas p-3 text-sm text-ink">{submission.text}</p>
       )}
+      {submission.images.length > 0 && <ImageStrip images={submission.images} label={`Photos (${submission.images.length})`} />}
       {submission.file && (
         <a
           href={apiUrl(`/submissions/${submission.id}/file`)}
@@ -415,9 +433,10 @@ function SubmissionCard({ submission, maxPoints, assignmentId }: { submission: S
             aria-label={`Mark ${name}'s work`}
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
-              grade.mutate();
+              grade.mutate((event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-next') === 'true');
             }}
           >
+            {submission.images.length > 0 && <ImageStrip images={submission.images} label="Their photos" />}
             {submission.text && (
               <div className="mb-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted">Their answer</p>
@@ -462,8 +481,11 @@ function SubmissionCard({ submission, maxPoints, assignmentId }: { submission: S
               <button type="button" onClick={() => setMarking(false)} disabled={grade.isPending} className={smallButton}>
                 Cancel
               </button>
-              <button type="submit" disabled={grade.isPending} className={primaryButton}>
-                {grade.isPending ? 'Saving…' : 'Save mark'}
+              <button type="submit" data-next="false" disabled={grade.isPending} className={smallButton}>
+                Save mark
+              </button>
+              <button type="submit" data-next="true" disabled={grade.isPending} className={primaryButton}>
+                {grade.isPending ? 'Saving…' : 'Save and mark next'}
               </button>
             </ModalActions>
           </form>
@@ -473,9 +495,95 @@ function SubmissionCard({ submission, maxPoints, assignmentId }: { submission: S
   );
 }
 
+/** Small pictures that open full size in a new tab. */
+function ImageStrip({ images, label }: { images: HomeworkImage[]; label: string }) {
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <ul className="mt-1.5 flex flex-wrap gap-2">
+        {images.map((image) => (
+          <li key={image.id}>
+            <a href={apiUrl(`/homework-images/${image.id}`)} target="_blank" rel="noreferrer" title={`${image.name} (opens full size)`}>
+              <img src={apiUrl(`/homework-images/${image.id}`)} alt={image.name} className="h-24 w-24 rounded-lg border border-line object-cover hover:opacity-90" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Pictures on the homework itself: diagrams or a photo of the question. */
+function AssignmentImages({ assignmentId, images }: { assignmentId: string; images: HomeworkImage[] }) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['assignment', assignmentId] });
+  const add = useMutation({
+    mutationFn: async (files: File[]) => {
+      for (const file of files) await apiUpload(`/assignments/${assignmentId}/images`, file, assignmentResponseSchema);
+      return files.length;
+    },
+    onSuccess: (count) => showToast(`${count} ${count === 1 ? 'picture' : 'pictures'} added`),
+    onSettled: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (imageId: string) => apiSend('DELETE', `/assignments/${assignmentId}/images/${imageId}`, undefined),
+    onSuccess: () => showToast('Picture removed'),
+    onSettled: refresh,
+  });
+  const error = add.error ?? remove.error;
+  return (
+    <div className="mt-4 rounded-xl border border-dashed border-line p-3">
+      <p className="text-sm font-medium text-ink">Pictures</p>
+      <p className="text-xs text-muted">Diagrams or a photo of the questions. Students see them with the homework. Up to {MAX_HOMEWORK_IMAGES}.</p>
+      {images.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {images.map((image) => (
+            <li key={image.id} className="relative">
+              <a href={apiUrl(`/homework-images/${image.id}`)} target="_blank" rel="noreferrer">
+                <img src={apiUrl(`/homework-images/${image.id}`)} alt={image.name} className="h-24 w-24 rounded-lg border border-line object-cover" />
+              </a>
+              <button
+                type="button"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(image.id)}
+                aria-label={`Remove ${image.name}`}
+                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-danger text-xs font-bold text-white"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label className={`${smallButton} mt-2 cursor-pointer`}>
+        {add.isPending ? 'Uploading…' : 'Add pictures'}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+          className="sr-only"
+          disabled={add.isPending || images.length >= MAX_HOMEWORK_IMAGES}
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])].slice(0, MAX_HOMEWORK_IMAGES - images.length);
+            if (files.length > 0) add.mutate(files);
+            event.target.value = '';
+          }}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {errorText(error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** One assignment: who it is for, whether it is published, and the work handed in. */
 export function AssignmentPage() {
   const { id = '' } = useParams();
+  const [search] = useSearchParams();
+  const markId = search.get('mark');
   const queryClient = useQueryClient();
   const classes = useClasses();
   const assignment = useQuery({
@@ -549,6 +657,7 @@ export function AssignmentPage() {
           </div>
         </div>
         {item.instructions && <p className="mt-4 whitespace-pre-wrap text-sm text-ink">{item.instructions}</p>}
+        <AssignmentImages assignmentId={item.id} images={item.images} />
         {!published && chosen.size === 0 && (
           <p className="mt-3 text-sm text-muted">Choose at least one class before publishing.</p>
         )}
@@ -596,7 +705,13 @@ export function AssignmentPage() {
         )}
         <ul className="mt-3 divide-y divide-line">
           {handedIn.map((submission) => (
-            <SubmissionCard key={submission.id} submission={submission} maxPoints={item.maxPoints} assignmentId={id} />
+            <SubmissionCard
+              key={submission.id}
+              submission={submission}
+              maxPoints={item.maxPoints}
+              assignmentId={id}
+              autoOpen={submission.id === markId}
+            />
           ))}
         </ul>
       </section>

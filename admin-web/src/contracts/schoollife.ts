@@ -55,6 +55,12 @@ export type AttendanceOverview = z.infer<typeof attendanceOverviewSchema>;
 export const attendanceOverviewResponseSchema = dataEnvelope(attendanceOverviewSchema);
 
 // ---- Assignments ----
+/** A homework image: one a teacher added, or a photo a student handed in. */
+export const homeworkImageSchema = z.object({ id: z.string(), name: z.string() });
+export type HomeworkImage = z.infer<typeof homeworkImageSchema>;
+/** At most this many images on one assignment, and on one hand-in. */
+export const MAX_HOMEWORK_IMAGES = 10;
+
 export const assignmentInputSchema = z.object({
   title: z.string().trim().min(1).max(160),
   instructions: z.string().trim().max(10_000).optional(),
@@ -76,6 +82,8 @@ export const assignmentSchema = z.object({
   classes: z.array(named),
   submissionCount: z.number(),
   toGradeCount: z.number(),
+  /** Images the teacher added to the homework. */
+  images: z.array(homeworkImageSchema),
 });
 export type Assignment = z.infer<typeof assignmentSchema>;
 export const assignmentResponseSchema = dataEnvelope(assignmentSchema);
@@ -85,6 +93,8 @@ const submissionBody = z.object({
   id: z.string(),
   text: z.string(),
   file: z.object({ name: z.string(), mimeType: z.string(), sizeBytes: z.number() }).nullable(),
+  /** Photos of handwritten pages. */
+  images: z.array(homeworkImageSchema),
   submittedAt: z.string(),
   /** Handed in after the due time. */
   late: z.boolean(),
@@ -109,6 +119,8 @@ export const myAssignmentSchema = z.object({
   instructions: z.string(),
   dueAt: z.string(),
   maxPoints: z.number(),
+  /** Images the teacher added to the homework. */
+  images: z.array(homeworkImageSchema),
   submission: submissionBody.nullable(),
 });
 export type MyAssignment = z.infer<typeof myAssignmentSchema>;

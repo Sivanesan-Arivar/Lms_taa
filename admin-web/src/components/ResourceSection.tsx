@@ -11,7 +11,7 @@ import { useMediaQuery, WIDE } from './useMediaQuery';
 export interface Field {
   name: string;
   label: string;
-  type?: 'text' | 'email' | 'password' | 'date' | 'datetime-local' | 'number' | 'select';
+  type?: 'text' | 'email' | 'password' | 'date' | 'datetime-local' | 'time' | 'url' | 'number' | 'select';
   options?: { value: string; label: string }[];
   optional?: boolean;
   hint?: string;
@@ -50,6 +50,8 @@ interface ResourceSectionProps<S extends z.ZodType<{ id: string }>> {
   createLabel?: string;
   /** Called with the new record's id, for example to open it straight away. */
   onCreated?: (id: string) => void;
+  /** Extra buttons beside Add, for example Import or Export. */
+  headerActions?: ReactNode;
 }
 
 const inputClass = 'mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink';
@@ -179,6 +181,8 @@ export function ResourceSection<S extends z.ZodType<{ id: string }>>(props: Reso
           </h2>
           {props.description && <p className="mt-1 text-sm text-muted">{props.description}</p>}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        {props.headerActions}
         {canCreate && (
           <button
             type="button"
@@ -188,6 +192,7 @@ export function ResourceSection<S extends z.ZodType<{ id: string }>>(props: Reso
             <Plus size={16} aria-hidden="true" /> {props.addLabel}
           </button>
         )}
+        </div>
       </div>
 
       {editing !== null && (
