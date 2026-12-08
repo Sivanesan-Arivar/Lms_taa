@@ -1,0 +1,56 @@
+import {
+  Award,
+  BookOpen,
+  Calendar,
+  CalendarCheck,
+  ClipboardList,
+  FileCheck2,
+  LayoutDashboard,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react';
+import type { SessionInfo } from '../contracts';
+
+export interface NavItem {
+  label: string;
+  path: string;
+  icon: LucideIcon;
+}
+
+export interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+export const navigation: NavGroup[] = [
+  {
+    title: 'Learning',
+    items: [
+      { label: 'Dashboard', path: '/', icon: LayoutDashboard },
+      { label: 'Courses', path: '/courses', icon: BookOpen },
+      { label: 'Assignments', path: '/assignments', icon: ClipboardList },
+      { label: 'Exams & Quizzes', path: '/assessments', icon: FileCheck2 },
+      { label: 'Results', path: '/results', icon: Award },
+    ],
+  },
+  {
+    title: 'Schedule',
+    items: [
+      { label: 'Attendance', path: '/attendance', icon: CalendarCheck },
+      { label: 'Calendar', path: '/calendar', icon: Calendar },
+    ],
+  },
+  {
+    title: 'Account',
+    items: [
+      { label: 'Profile & Settings', path: '/profile', icon: Settings },
+    ],
+  },
+];
+
+export const navItems: NavItem[] = navigation.flatMap((group) => group.items);
+
+/** Every role allowed into this portal sees the same menu. */
+export function visibleNavigation(_session: SessionInfo): NavGroup[] {
+  return navigation;
+}

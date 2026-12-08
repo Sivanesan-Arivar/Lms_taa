@@ -1,0 +1,685 @@
+// The API is the only service that uses this schema. Frontends never connect to the database.
+// The connection string is supplied by prisma.config.ts (command-line tool) and
+// src/lib/database.ts (running API), both from the DATABASE_URL environment variable.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AcademyStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+/// Roles held inside one academy. SYSTEM_ADMIN is a flag on the user, not a membership.
+enum MembershipRole {
+  ACADEMY_ADMIN
+  TEACHER
+  STUDENT
+  GUARDIAN
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+/// The tenant. Every tenant-owned table carries an academyId.
+model Academy {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String        @unique
+  status    AcademyStatus @default(ACTIVE)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships   AcademyMembership[]
+  auditLogs     AuditLog[]
+  academicYears AcademicYear[]
+  subjects      Subject[]
+
+  @@map("academies")
+}
+
+/// One global identity per person. Access to an academy comes only from a membership.
+model User {
+  id            String     @id @default(uuid()) @db.Uuid
+  /// Always stored lower-case; the database rejects anything else.
+  email         String     @unique
+  passwordHash  String     @map("password_hash")
+  fullName      String     @map("full_name")
+  isSystemAdmin Boolean    @default(false) @map("is_system_admin")
+  status        UserStatus @default(ACTIVE)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships         AcademyMembership[]
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  auditLogs           AuditLog[]
+
+  @@map("users")
+}
+
+/// Tenant-owned. Read and written only through the tenant-scoped client (src/lib/tenant.ts).
+model AcademyMembership {
+  id        String           @id @default(uuid()) @db.Uuid
+  academyId String           @map("academy_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  role      MembershipRole
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  academy      Academy                @relation(fields: [academyId], references: [id], onDelete: Restrict)
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  sessions     Session[]
+  classes      ClassStudent[]
+  guardianOf   GuardianLink[]         @relation("guardian")
+  guardedBy    GuardianLink[]         @relation("student")
+  attempts     Attempt[]
+  attendance   AttendanceRecord[]
+  submissions  Submission[]
+  applications AdmissionApplication[] @relation("applicant")
+
+  @@unique([academyId, userId, role])
+  // Lets later tables reference a membership with a composite (academy_id, id) foreign key.
+  @@unique([academyId, id])
+  @@index([userId])
+  @@map("academy_memberships")
+}
+
+/// A signed-in browser. Only the SHA-256 hash of the cookie value is stored.
+model Session {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  tokenHash          String   @unique @map("token_hash")
+  activeMembershipId String?  @map("active_membership_id") @db.Uuid
+  lastSeenAt         DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  /// Absolute expiry. The idle limit is applied on top of this from lastSeenAt.
+  expiresAt          DateTime @map("expires_at") @db.Timestamptz(3)
+  ip                 String?
+  userAgent          String?  @map("user_agent")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeMembership AcademyMembership? @relation(fields: [activeMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Single-use password reset token. Only its hash is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Append-only. academyId is null only for platform-level events (for example creating an academy).
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  academyId   String?  @map("academy_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  before      Json?
+  after       Json?
+  ip          String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  academy Academy? @relation(fields: [academyId], references: [id], onDelete: Restrict)
+  actor   User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([academyId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: academic structure. Every table below is tenant-owned. Child tables
+// reference their parent with a composite (academy_id, id) foreign key, so a row
+// in one academy can never point at a row in another, whatever the application does.
+// ---------------------------------------------------------------------------
+
+model AcademicYear {
+  id        String   @id @default(uuid()) @db.Uuid
+  academyId String   @map("academy_id") @db.Uuid
+  name      String
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  academy Academy      @relation(fields: [academyId], references: [id], onDelete: Restrict)
+  terms   Term[]
+  classes ClassGroup[]
+
+  @@unique([academyId, name])
+  @@unique([academyId, id])
+  @@map("academic_years")
+}
+
+model Term {
+  id             String   @id @default(uuid()) @db.Uuid
+  academyId      String   @map("academy_id") @db.Uuid
+  academicYearId String   @map("academic_year_id") @db.Uuid
+  name           String
+  startsOn       DateTime @map("starts_on") @db.Date
+  endsOn         DateTime @map("ends_on") @db.Date
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  academicYear AcademicYear @relation(fields: [academyId, academicYearId], references: [academyId, id], onDelete: Restrict)
+
+  @@unique([academyId, academicYearId, name])
+  @@unique([academyId, id])
+  @@map("terms")
+}
+
+model Subject {
+  id        String   @id @default(uuid()) @db.Uuid
+  academyId String   @map("academy_id") @db.Uuid
+  name      String
+  code      String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  academy   Academy    @relation(fields: [academyId], references: [id], onDelete: Restrict)
+  courses   Course[]
+  questions Question[]
+
+  @@unique([academyId, name])
+  @@unique([academyId, id])
+  @@map("subjects")
+}
+
+/// A class (group of students) in one academic year.
+model ClassGroup {
+  id             String   @id @default(uuid()) @db.Uuid
+  academyId      String   @map("academy_id") @db.Uuid
+  academicYearId String   @map("academic_year_id") @db.Uuid
+  name           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  academicYear AcademicYear        @relation(fields: [academyId, academicYearId], references: [academyId, id], onDelete: Restrict)
+  students     ClassStudent[]
+  courses      CourseClass[]
+  assessments  AssessmentClass[]
+  attendance   AttendanceSession[]
+  assignments  AssignmentClass[]
+  events       CalendarEvent[]
+
+  @@unique([academyId, academicYearId, name])
+  @@unique([academyId, id])
+  @@map("class_groups")
+}
+
+/// A student's place in a class. The membership must have the STUDENT role (checked by the API).
+model ClassStudent {
+  id                  String   @id @default(uuid()) @db.Uuid
+  academyId           String   @map("academy_id") @db.Uuid
+  classGroupId        String   @map("class_group_id") @db.Uuid
+  studentMembershipId String   @map("student_membership_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  classGroup ClassGroup        @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Cascade)
+  student    AcademyMembership @relation(fields: [academyId, studentMembershipId], references: [academyId, id], onDelete: Restrict)
+
+  @@unique([classGroupId, studentMembershipId])
+  @@index([academyId, studentMembershipId])
+  @@map("class_students")
+}
+
+/// Lets a guardian see one student. Both memberships are in the same academy by construction.
+model GuardianLink {
+  id                   String   @id @default(uuid()) @db.Uuid
+  academyId            String   @map("academy_id") @db.Uuid
+  guardianMembershipId String   @map("guardian_membership_id") @db.Uuid
+  studentMembershipId  String   @map("student_membership_id") @db.Uuid
+  relationship         String
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  guardian AcademyMembership @relation("guardian", fields: [academyId, guardianMembershipId], references: [academyId, id], onDelete: Restrict)
+  student  AcademyMembership @relation("student", fields: [academyId, studentMembershipId], references: [academyId, id], onDelete: Restrict)
+
+  @@unique([guardianMembershipId, studentMembershipId])
+  @@index([academyId, studentMembershipId])
+  @@map("guardian_links")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4: courses, lessons and uploaded files. Same rule as above: every table
+// carries academy_id and links to its parent with a composite foreign key.
+// ---------------------------------------------------------------------------
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Course {
+  id          String       @id @default(uuid()) @db.Uuid
+  academyId   String       @map("academy_id") @db.Uuid
+  subjectId   String?      @map("subject_id") @db.Uuid
+  title       String
+  description String       @default("")
+  /// Students see a course only once it is PUBLISHED and assigned to one of their classes.
+  status      CourseStatus @default(DRAFT)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subject Subject?      @relation(fields: [academyId, subjectId], references: [academyId, id], onDelete: Restrict)
+  lessons Lesson[]
+  classes CourseClass[]
+
+  @@unique([academyId, id])
+  @@index([academyId, status])
+  @@map("courses")
+}
+
+/// Which classes take a course.
+model CourseClass {
+  academyId    String   @map("academy_id") @db.Uuid
+  courseId     String   @map("course_id") @db.Uuid
+  classGroupId String   @map("class_group_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  course     Course     @relation(fields: [academyId, courseId], references: [academyId, id], onDelete: Cascade)
+  classGroup ClassGroup @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Cascade)
+
+  @@id([courseId, classGroupId])
+  @@index([academyId, classGroupId])
+  @@map("course_classes")
+}
+
+model Lesson {
+  id        String   @id @default(uuid()) @db.Uuid
+  academyId String   @map("academy_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  title     String
+  /// Plain text shown to students. Never rendered as HTML.
+  content   String   @default("")
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course Course      @relation(fields: [academyId, courseId], references: [academyId, id], onDelete: Restrict)
+  files  MediaFile[]
+
+  @@unique([academyId, id])
+  @@index([academyId, courseId, position])
+  @@map("lessons")
+}
+
+/// One uploaded file. The bytes live on disk under UPLOAD_DIR/<academy id>/<stored name>;
+/// the stored name is generated by the server and never contains anything the user typed.
+model MediaFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  academyId    String   @map("academy_id") @db.Uuid
+  lessonId     String   @map("lesson_id") @db.Uuid
+  originalName String   @map("original_name")
+  storedName   String   @unique @map("stored_name")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  uploadedBy   String?  @map("uploaded_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lesson Lesson @relation(fields: [academyId, lessonId], references: [academyId, id], onDelete: Restrict)
+
+  @@index([academyId, lessonId])
+  @@map("media_files")
+}
+
+// ---------------------------------------------------------------------------
+// Phases 5 and 6: question bank, assessments, timed attempts and grading.
+// ---------------------------------------------------------------------------
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_TEXT
+}
+
+model Question {
+  id        String       @id @default(uuid()) @db.Uuid
+  academyId String       @map("academy_id") @db.Uuid
+  subjectId String?      @map("subject_id") @db.Uuid
+  type      QuestionType
+  text      String
+  /// [{ id, text }] for choice questions; empty for SHORT_TEXT.
+  options   Json         @default("[]")
+  /// Ids of the correct options. Never sent to a student before the attempt is graded.
+  correct   Json         @default("[]")
+  points    Int          @default(1)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subject     Subject?             @relation(fields: [academyId, subjectId], references: [academyId, id], onDelete: Restrict)
+  assessments AssessmentQuestion[]
+
+  @@unique([academyId, id])
+  @@index([academyId, subjectId])
+  @@map("questions")
+}
+
+enum AssessmentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Assessment {
+  id              String           @id @default(uuid()) @db.Uuid
+  academyId       String           @map("academy_id") @db.Uuid
+  title           String
+  instructions    String           @default("")
+  /// Time a student has from the moment they start.
+  durationMinutes Int              @map("duration_minutes")
+  /// The window in which an attempt may be started. Null means no limit on that side.
+  opensAt         DateTime?        @map("opens_at") @db.Timestamptz(3)
+  closesAt        DateTime?        @map("closes_at") @db.Timestamptz(3)
+  status          AssessmentStatus @default(DRAFT)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  questions AssessmentQuestion[]
+  classes   AssessmentClass[]
+  attempts  Attempt[]
+
+  @@unique([academyId, id])
+  @@index([academyId, status])
+  @@map("assessments")
+}
+
+model AssessmentQuestion {
+  academyId    String @map("academy_id") @db.Uuid
+  assessmentId String @map("assessment_id") @db.Uuid
+  questionId   String @map("question_id") @db.Uuid
+  position     Int
+  points       Int
+
+  assessment Assessment @relation(fields: [academyId, assessmentId], references: [academyId, id], onDelete: Cascade)
+  /// A question that is used in an assessment cannot be deleted from the bank.
+  question   Question   @relation(fields: [academyId, questionId], references: [academyId, id], onDelete: Restrict)
+
+  @@id([assessmentId, questionId])
+  @@index([academyId, questionId])
+  @@map("assessment_questions")
+}
+
+model AssessmentClass {
+  academyId    String @map("academy_id") @db.Uuid
+  assessmentId String @map("assessment_id") @db.Uuid
+  classGroupId String @map("class_group_id") @db.Uuid
+
+  assessment Assessment @relation(fields: [academyId, assessmentId], references: [academyId, id], onDelete: Cascade)
+  classGroup ClassGroup @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Cascade)
+
+  @@id([assessmentId, classGroupId])
+  @@index([academyId, classGroupId])
+  @@map("assessment_classes")
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  /// Handed in; at least one answer still needs a teacher's mark.
+  SUBMITTED
+  GRADED
+}
+
+/// One student's sitting of an assessment. One attempt per student per assessment.
+model Attempt {
+  id                  String        @id @default(uuid()) @db.Uuid
+  academyId           String        @map("academy_id") @db.Uuid
+  assessmentId        String        @map("assessment_id") @db.Uuid
+  studentMembershipId String        @map("student_membership_id") @db.Uuid
+  status              AttemptStatus @default(IN_PROGRESS)
+  startedAt           DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  /// Fixed when the attempt starts. The server refuses answers after it.
+  deadlineAt          DateTime      @map("deadline_at") @db.Timestamptz(3)
+  submittedAt         DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  score               Int?
+  maxScore            Int           @map("max_score")
+
+  assessment Assessment        @relation(fields: [academyId, assessmentId], references: [academyId, id], onDelete: Restrict)
+  student    AcademyMembership @relation(fields: [academyId, studentMembershipId], references: [academyId, id], onDelete: Restrict)
+  answers    AttemptAnswer[]
+
+  @@unique([assessmentId, studentMembershipId])
+  @@unique([academyId, id])
+  @@index([academyId, studentMembershipId])
+  @@map("attempts")
+}
+
+model AttemptAnswer {
+  academyId  String   @map("academy_id") @db.Uuid
+  attemptId  String   @map("attempt_id") @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  /// { selected: string[] } for choice questions, { text: string } for SHORT_TEXT.
+  response   Json
+  /// Null until marked, automatically or by a teacher.
+  awarded    Int?
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  attempt Attempt @relation(fields: [academyId, attemptId], references: [academyId, id], onDelete: Cascade)
+
+  @@id([attemptId, questionId])
+  @@map("attempt_answers")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7: attendance, assignments and the calendar.
+// ---------------------------------------------------------------------------
+
+/// The register of one class on one day.
+model AttendanceSession {
+  id           String   @id @default(uuid()) @db.Uuid
+  academyId    String   @map("academy_id") @db.Uuid
+  classGroupId String   @map("class_group_id") @db.Uuid
+  date         DateTime @db.Date
+  takenBy      String?  @map("taken_by") @db.Uuid
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  classGroup ClassGroup         @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Cascade)
+  records    AttendanceRecord[]
+
+  @@unique([classGroupId, date])
+  @@unique([academyId, id])
+  @@map("attendance_sessions")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model AttendanceRecord {
+  academyId           String           @map("academy_id") @db.Uuid
+  sessionId           String           @map("session_id") @db.Uuid
+  studentMembershipId String           @map("student_membership_id") @db.Uuid
+  status              AttendanceStatus
+  note                String           @default("")
+
+  session AttendanceSession @relation(fields: [academyId, sessionId], references: [academyId, id], onDelete: Cascade)
+  student AcademyMembership @relation(fields: [academyId, studentMembershipId], references: [academyId, id], onDelete: Restrict)
+
+  @@id([sessionId, studentMembershipId])
+  @@index([academyId, studentMembershipId])
+  @@map("attendance_records")
+}
+
+model Assignment {
+  id           String           @id @default(uuid()) @db.Uuid
+  academyId    String           @map("academy_id") @db.Uuid
+  title        String
+  instructions String           @default("")
+  dueAt        DateTime         @map("due_at") @db.Timestamptz(3)
+  maxPoints    Int              @map("max_points")
+  /// Reuses the two states of an assessment: students see only PUBLISHED work.
+  status       AssessmentStatus @default(DRAFT)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  classes     AssignmentClass[]
+  submissions Submission[]
+
+  @@unique([academyId, id])
+  @@index([academyId, dueAt])
+  @@map("assignments")
+}
+
+model AssignmentClass {
+  academyId    String @map("academy_id") @db.Uuid
+  assignmentId String @map("assignment_id") @db.Uuid
+  classGroupId String @map("class_group_id") @db.Uuid
+
+  assignment Assignment @relation(fields: [academyId, assignmentId], references: [academyId, id], onDelete: Cascade)
+  classGroup ClassGroup @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Cascade)
+
+  @@id([assignmentId, classGroupId])
+  @@index([academyId, classGroupId])
+  @@map("assignment_classes")
+}
+
+/// One student's work for an assignment: text, an optional file, and the teacher's mark.
+model Submission {
+  id                  String    @id @default(uuid()) @db.Uuid
+  academyId           String    @map("academy_id") @db.Uuid
+  assignmentId        String    @map("assignment_id") @db.Uuid
+  studentMembershipId String    @map("student_membership_id") @db.Uuid
+  text                String    @default("")
+  /// Set together when a file is attached; the bytes live in UPLOAD_DIR like lesson files.
+  fileStoredName      String?   @unique @map("file_stored_name")
+  fileOriginalName    String?   @map("file_original_name")
+  fileMimeType        String?   @map("file_mime_type")
+  fileSizeBytes       Int?      @map("file_size_bytes")
+  submittedAt         DateTime  @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  points              Int?
+  feedback            String    @default("")
+  gradedAt            DateTime? @map("graded_at") @db.Timestamptz(3)
+
+  assignment Assignment        @relation(fields: [academyId, assignmentId], references: [academyId, id], onDelete: Restrict)
+  student    AcademyMembership @relation(fields: [academyId, studentMembershipId], references: [academyId, id], onDelete: Restrict)
+
+  @@unique([assignmentId, studentMembershipId])
+  @@unique([academyId, id])
+  @@index([academyId, studentMembershipId])
+  @@map("submissions")
+}
+
+/// An entry in the academy calendar. With no class it is for everyone in the academy.
+model CalendarEvent {
+  id           String    @id @default(uuid()) @db.Uuid
+  academyId    String    @map("academy_id") @db.Uuid
+  classGroupId String?   @map("class_group_id") @db.Uuid
+  title        String
+  description  String    @default("")
+  startsAt     DateTime  @map("starts_at") @db.Timestamptz(3)
+  endsAt       DateTime? @map("ends_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  classGroup ClassGroup? @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Cascade)
+
+  @@unique([academyId, id])
+  @@index([academyId, startsAt])
+  @@map("calendar_events")
+}
+
+// ---------------------------------------------------------------------------
+// The public welcome website. One row ("welcome") holding everything the site shows and how
+// it looks. It belongs to the platform, not to an academy; only a platform administrator
+// may change it, and anyone may read it.
+// ---------------------------------------------------------------------------
+model SiteContent {
+  id              String   @id
+  content         Json
+  updatedByUserId String?  @map("updated_by_user_id") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("site_content")
+}
+
+// ---------------------------------------------------------------------------
+// Admissions. A family applies on the website, which creates the parent's account
+// (a GUARDIAN membership); staff work the application through its stages; admitting it
+// creates the student and links them to the parent. Tenant-owned like everything above.
+// ---------------------------------------------------------------------------
+enum AdmissionStatus {
+  NEW
+  CONTACTED
+  ASSESSMENT
+  ADMITTED
+  NOT_ADMITTED
+  WITHDRAWN
+}
+
+model AdmissionApplication {
+  id                   String          @id @default(uuid()) @db.Uuid
+  academyId            String          @map("academy_id") @db.Uuid
+  guardianMembershipId String          @map("guardian_membership_id") @db.Uuid
+  studentName          String          @map("student_name")
+  dateOfBirth          DateTime?       @map("date_of_birth") @db.Date
+  grade                String
+  programme            String
+  currentSchool        String          @default("") @map("current_school")
+  parentName           String          @map("parent_name")
+  email                String
+  phone                String
+  message              String          @default("")
+  status               AdmissionStatus @default(NEW)
+  nextFollowUpOn       DateTime?       @map("next_follow_up_on") @db.Date
+  /// The student membership created on admission. Checked in code: a composite foreign key
+  /// cannot be optional while academy_id is required.
+  studentMembershipId  String?         @map("student_membership_id") @db.Uuid
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  guardian AcademyMembership @relation("applicant", fields: [academyId, guardianMembershipId], references: [academyId, id], onDelete: Restrict)
+  notes    AdmissionNote[]
+
+  @@unique([academyId, id])
+  @@index([academyId, status, createdAt])
+  @@index([academyId, guardianMembershipId])
+  @@map("admission_applications")
+}
+
+model AdmissionNote {
+  id            String   @id @default(uuid()) @db.Uuid
+  academyId     String   @map("academy_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  /// NOTE (written by staff) or STATUS (recorded when the stage changes).
+  kind          String
+  text          String
+  /// Name at the time of writing, so the history reads the same if the person later leaves.
+  authorName    String?  @map("author_name")
+  authorUserId  String?  @map("author_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application AdmissionApplication @relation(fields: [academyId, applicationId], references: [academyId, id], onDelete: Cascade)
+
+  @@index([academyId, applicationId, createdAt])
+  @@map("admission_notes")
+}

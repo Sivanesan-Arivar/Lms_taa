@@ -1,0 +1,71 @@
+import { Route, Routes } from 'react-router-dom';
+import { AppShell } from './components/AppShell';
+import { AdmissionPage, AdmissionsPage } from './pages/AdmissionPages';
+import {
+  AssessmentEditorPage,
+  AssessmentsPage,
+  AttemptGradingPage,
+  GradingPage,
+  QuestionBankPage,
+} from './pages/AssessmentPages';
+import { CourseEditorPage, CoursesPage } from './pages/CoursePages';
+import { DashboardPage } from './pages/DashboardPage';
+import { AcademicSetupPage, AcademiesPage, ClassesPage, UsersPage } from './pages/ManagementPages';
+import { AuditLogPage } from './pages/MembersPage';
+import { PlaceholderPage } from './pages/PlaceholderPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { ReportsPage } from './pages/ReportsPage';
+import { AssignmentPage, AssignmentsPage, AttendancePage, CalendarPage } from './pages/SchoolLifePages';
+import { LoginPage } from './pages/session/LoginPage';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/session/PasswordPages';
+import { WebsitePage } from './pages/WebsitePage';
+import { RequireSession } from './session/RequireSession';
+import { SessionProvider } from './session/SessionProvider';
+
+export function App() {
+  return (
+    <SessionProvider>
+      <Routes>
+        <Route path="login" element={<LoginPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+
+        <Route element={<RequireSession />}>
+          <Route element={<AppShell />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="users" element={<UsersPage />} />
+            <Route path="admissions" element={<AdmissionsPage />} />
+            <Route path="admissions/:id" element={<AdmissionPage />} />
+            <Route path="academies" element={<AcademiesPage />} />
+            <Route path="website" element={<WebsitePage />} />
+            <Route path="academics" element={<AcademicSetupPage />} />
+            <Route path="classes" element={<ClassesPage />} />
+            <Route path="courses" element={<CoursesPage />} />
+            <Route path="courses/:id" element={<CourseEditorPage />} />
+            <Route path="question-bank" element={<QuestionBankPage />} />
+            <Route path="assessments" element={<AssessmentsPage />} />
+            <Route path="assessments/:id" element={<AssessmentEditorPage />} />
+            <Route path="grading" element={<GradingPage />} />
+            <Route path="attempts/:id" element={<AttemptGradingPage />} />
+            <Route path="assignments" element={<AssignmentsPage />} />
+            <Route path="assignments/:id" element={<AssignmentPage />} />
+            <Route path="attendance" element={<AttendancePage />} />
+            <Route path="calendar" element={<CalendarPage />} />
+            <Route path="reports" element={<ReportsPage />} />
+            <Route path="settings" element={<ProfilePage />} />
+            <Route path="audit-log" element={<AuditLogPage />} />
+            <Route
+              path="*"
+              element={
+                <PlaceholderPage
+                  title="Page not found"
+                  message="That address does not exist in this portal."
+                />
+              }
+            />
+          </Route>
+        </Route>
+      </Routes>
+    </SessionProvider>
+  );
+}

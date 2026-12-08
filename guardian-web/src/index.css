@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens taken from the supplied UI reference: light grey canvas, white rounded
+ * shell, blue accent, thin grey borders, Poppins. The same tokens are copied into each
+ * portal so they look alike without sharing component code.
+ * The accent is slightly darker than the reference so white text on it meets WCAG AA.
+ */
+@theme {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-canvas: #eef0f4;
+  --color-ink: #14161f;
+  --color-muted: #5b6472;
+  --color-line: #e7e9ee;
+
+  /* Navy and magenta from the Thamarai Achievers Academy logo. */
+  --color-primary: #27348b;
+  --color-primary-strong: #1c2666;
+  --color-primary-soft: #eceefa;
+  --color-accent: #a3158f;
+  --color-accent-soft: #fbeaf8;
+
+  --color-success: #15803d;
+  --color-success-soft: #e8f7ee;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fdecec;
+  --color-star: #f59e0b;
+}
+
+@layer base {
+  /*
+   * A grid item may shrink below the width of what is inside it, so a wide table scrolls
+   * inside its own card instead of stretching the page past the screen. In the base layer,
+   * so a min-width utility on an element still wins.
+   */
+  .grid > * {
+    min-width: 0;
+  }
+
+  /*
+   * One knob for the size of the whole interface: every Tailwind size is in rem, so this
+   * scales text, spacing and controls together. 15px keeps a laptop screen from feeling
+   * zoomed in while the smallest labels stay above 11px.
+   */
+  html {
+    font-size: 15px;
+  }
+
+  /* Thin, quiet scrollbars instead of the wide system ones inside panels. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cfd4de transparent;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Surface polish shared by every screen. These rules sit outside Tailwind's layers on
+ * purpose, so they apply to the card and banner patterns wherever those classes are used.
+ */
+
+/* Cards: a faint lift off the canvas instead of a flat outline. */
+.rounded-2xl.border.bg-white {
+  box-shadow:
+    0 1px 2px rgb(20 22 31 / 0.04),
+    0 6px 16px -10px rgb(20 22 31 / 0.12);
+}
+
+/* Cards that are links respond to the pointer. */
+a.rounded-2xl.border.bg-white {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    border-color 150ms ease;
+}
+a.rounded-2xl.border.bg-white:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary);
+  box-shadow:
+    0 2px 4px rgb(20 22 31 / 0.05),
+    0 14px 28px -14px rgb(39 52 139 / 0.45);
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+/* Fields show where the cursor is. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgb(39 52 139 / 0.15);
+  outline: none;
+}
+
+/* Filled buttons get a little depth. */
+button.bg-primary,
+a.bg-primary,
+label.bg-primary {
+  box-shadow: 0 6px 14px -8px rgb(39 52 139 / 0.7);
+}
+
+/*
+ * The welcome banner. The gradient stays within shades of the accent that keep white
+ * text readable; the two discs are decoration only.
+ */
+section.rounded-2xl.bg-primary {
+  background-image:
+    radial-gradient(circle at 94% -30%, rgb(255 255 255 / 0.22) 0 20%, transparent 20.5%),
+    radial-gradient(circle at 80% 150%, rgb(255 255 255 / 0.12) 0 26%, transparent 26.5%),
+    linear-gradient(115deg, #1c2666 0%, #27348b 55%, #6a1f8f 100%);
+  box-shadow: 0 14px 30px -16px rgb(39 52 139 / 0.75);
+}
+
+/* Number tiles: a different tint per tile so a row reads at a glance. */
+.grid > .rounded-2xl.flex.items-center.gap-3:nth-child(4n + 2) > span:first-child {
+  background-color: #e8f7ee;
+  color: #15803d;
+}
+.grid > .rounded-2xl.flex.items-center.gap-3:nth-child(4n + 3) > span:first-child {
+  background-color: #fff3dc;
+  color: #b45309;
+}
+.grid > .rounded-2xl.flex.items-center.gap-3:nth-child(4n + 4) > span:first-child {
+  background-color: #f1eaff;
+  color: #6d28d9;
+}
+
+/* Tables: rows answer the pointer. */
+tbody tr {
+  transition: background-color 120ms ease;
+}
+tbody tr:hover {
+  background-color: #f8f9fc;
+}
+
+/* Confirmations slide in from the corner. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.toast {
+  animation: toast-in 180ms ease-out;
+}
+
+/* Brand panel beside the sign-in card. */
+.session-brand {
+  background-image:
+    radial-gradient(circle at 110% -10%, rgb(255 255 255 / 0.18) 0 30%, transparent 30.5%),
+    radial-gradient(circle at -10% 110%, rgb(255 255 255 / 0.1) 0 35%, transparent 35.5%),
+    linear-gradient(160deg, #1c2666 0%, #27348b 55%, #7a1c8c 100%);
+}
+
+/* Public home page. */
+.landing-hero {
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(163 21 143 / 0.08) 0 32%, transparent 32.5%),
+    linear-gradient(180deg, #f5f6fd 0%, #ffffff 100%);
+}
+.landing-results {
+  background-image: linear-gradient(115deg, #1c2666 0%, #27348b 55%, #7a1c8c 100%);
+}
+html {
+  scroll-behavior: smooth;
+}
+#courses,
+#learning,
+#results,
+#contact {
+  scroll-margin-top: 5rem;
+}
+
+/* Upload progress. */
+.progress-track {
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--color-line);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--color-primary);
+  transition: width 150ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+  .drawer-panel,
+  .drawer-backdrop {
+    animation: none;
+  }
+  a.rounded-2xl.border.bg-white:hover {
+    transform: none;
+  }
+}
+
+/* Forms that open in a window over the page. */
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+.modal-panel {
+  animation: modal-in 160ms ease-out;
+}
+.modal-backdrop {
+  animation: backdrop-in 160ms ease-out;
+}
+
+/* The slide-out menu on narrow screens. */
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+.drawer-panel {
+  animation: drawer-in 180ms ease-out;
+}
+.drawer-backdrop {
+  animation: backdrop-in 180ms ease-out;
+}

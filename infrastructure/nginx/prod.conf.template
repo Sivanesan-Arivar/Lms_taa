@@ -1,0 +1,114 @@
+# Production reverse proxy. The nginx image substitutes ${LMS_DOMAIN} at start-up.
+# One hostname per application; all share the same parent domain so the session
+# cookie (Phase 2) is same-site across the portals and the API.
+
+ssl_certificate     /etc/nginx/certs/fullchain.pem;
+ssl_certificate_key /etc/nginx/certs/privkey.pem;
+ssl_protocols       TLSv1.2 TLSv1.3;
+ssl_session_cache   shared:SSL:10m;
+ssl_session_timeout 1d;
+
+proxy_http_version 1.1;
+proxy_set_header Host              $host;
+proxy_set_header X-Real-IP         $remote_addr;
+proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+
+# Plain HTTP: health check for the container, everything else goes to HTTPS.
+server {
+    listen 80 default_server;
+    server_name _;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# Requests for hostnames this deployment does not serve are dropped.
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name admin.${LMS_DOMAIN};
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    location / {
+        proxy_pass http://admin-web:80;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name student.${LMS_DOMAIN};
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    location / {
+        proxy_pass http://student-web:80;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name guardian.${LMS_DOMAIN};
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    location / {
+        proxy_pass http://guardian-web:80;
+    }
+}
+
+# www. is sent to the parent domain, the one address the API accepts sign-in from
+# (PORTAL_URL_WELCOME), so the login page works whichever address a visitor typed.
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name www.${LMS_DOMAIN};
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    return 301 https://${LMS_DOMAIN}$request_uri;
+}
+
+# Public welcome website and its login page, at the parent domain.
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${LMS_DOMAIN};
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    location / {
+        proxy_pass http://welcome-web:80;
+    }
+}
+
+# The API sets its own security headers (helmet), including HSTS.
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name api.${LMS_DOMAIN};
+
+    # Course media uploads are large and are streamed straight through to the API.
+    client_max_body_size 2g;
+    proxy_request_buffering off;
+    proxy_read_timeout 300s;
+
+    location / {
+        proxy_pass http://api:4000;
+    }
+}

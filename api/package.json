@@ -1,0 +1,56 @@
+{
+  "name": "@lms/api",
+  "version": "0.2.0",
+  "private": true,
+  "description": "LMS backend API. The only service that talks to PostgreSQL and file storage.",
+  "type": "module",
+  "scarfSettings": {
+    "enabled": false
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "generate": "prisma generate",
+    "build": "npm run generate && tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "npm run generate && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "seed": "tsx --env-file-if-exists=.env src/scripts/seed.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.1.0",
+    "nodemailer": "^10.6.3",
+    "pg": "^8.23.1",
+    "pino": "^9.7.0",
+    "pino-http": "^10.5.0",
+    "prisma": "^7.10.1",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^6.0.3",
+    "@types/swagger-ui-express": "^4.1.8",
+    "supertest": "^7.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}

@@ -1,0 +1,172 @@
+# Production stack. Only the reverse proxy is published; everything else is internal.
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.production build
+#   docker compose -f docker-compose.prod.yml --env-file .env.production --profile tools run --rm migrate
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+#
+# Requires in .env.production: POSTGRES_PASSWORD, LMS_DOMAIN, and optionally UPLOADS_HOST_DIR.
+# Requires TLS files in infrastructure/nginx/certs: fullchain.pem and privkey.pem, valid for
+# admin., student., guardian. and api. under LMS_DOMAIN.
+
+name: lms-prod
+
+x-api-build: &api-build
+  context: ./api
+
+x-database-url: &database-url
+  DATABASE_URL: postgresql://${POSTGRES_USER:-lms}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-lms}
+
+x-frontend-args: &frontend-args
+  VITE_API_URL: https://api.${LMS_DOMAIN:?Set LMS_DOMAIN}
+  VITE_WELCOME_URL: https://${LMS_DOMAIN}
+
+services:
+  proxy:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    environment:
+      LMS_DOMAIN: ${LMS_DOMAIN:?Set LMS_DOMAIN}
+    volumes:
+      - ./infrastructure/nginx/prod.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./infrastructure/nginx/certs:/etc/nginx/certs:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      api:
+        condition: service_healthy
+      admin-web:
+        condition: service_healthy
+      student-web:
+        condition: service_healthy
+      guardian-web:
+        condition: service_healthy
+      welcome-web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    networks:
+      - edge
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-lms}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No ports: the database is never published.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - data
+
+  # Controlled deployment step: run explicitly before starting a new API version.
+  migrate:
+    build: *api-build
+    image: lms/api:${IMAGE_TAG:-latest}
+    profiles: ["tools"]
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      <<: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - data
+
+  api:
+    build: *api-build
+    image: lms/api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *database-url
+      NODE_ENV: production
+      PORT: "4000"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CORS_ORIGINS: https://${LMS_DOMAIN},https://admin.${LMS_DOMAIN},https://student.${LMS_DOMAIN},https://guardian.${LMS_DOMAIN}
+      UPLOAD_DIR: /app/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+      # Abuse limits: failed sign-ins per account in 15 minutes, and requests per session per minute.
+      LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-10}
+      API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-600}
+      # The session cookie is shared by the three portals and the API under one parent domain.
+      COOKIE_SECURE: "true"
+      COOKIE_DOMAIN: .${LMS_DOMAIN}
+      PORTAL_URL_ADMIN: https://admin.${LMS_DOMAIN}
+      PORTAL_URL_STUDENT: https://student.${LMS_DOMAIN}
+      PORTAL_URL_GUARDIAN: https://guardian.${LMS_DOMAIN}
+      PORTAL_URL_WELCOME: https://${LMS_DOMAIN}
+      ADMISSIONS_ACADEMY_SLUG: ${ADMISSIONS_ACADEMY_SLUG:-}
+      # Outgoing mail (password resets). Includes credentials, so it lives in .env only.
+      SMTP_URL: ${SMTP_URL:?Set SMTP_URL in .env}
+      MAIL_FROM: ${MAIL_FROM:-Academy LMS <no-reply@${LMS_DOMAIN}>}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    volumes:
+      - ${UPLOADS_HOST_DIR:-/srv/lms/uploads}:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - edge
+      - data
+
+  # Public welcome site at the parent domain. Static; it links to the portals and calls no API.
+  welcome-web:
+    build:
+      context: ./welcome-web
+      args:
+        VITE_API_URL: https://api.${LMS_DOMAIN}
+        VITE_ADMIN_URL: https://admin.${LMS_DOMAIN}
+        VITE_STUDENT_URL: https://student.${LMS_DOMAIN}
+        VITE_GUARDIAN_URL: https://guardian.${LMS_DOMAIN}
+    image: lms/welcome-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - edge
+
+  admin-web:
+    build:
+      context: ./admin-web
+      args: *frontend-args
+    image: lms/admin-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - edge
+
+  student-web:
+    build:
+      context: ./student-web
+      args: *frontend-args
+    image: lms/student-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - edge
+
+  guardian-web:
+    build:
+      context: ./guardian-web
+      args: *frontend-args
+    image: lms/guardian-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - edge
+
+networks:
+  edge:
+  # No route to or from the outside world.
+  data:
+    internal: true
+
+volumes:
+  pgdata:

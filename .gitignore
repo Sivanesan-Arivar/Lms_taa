@@ -1,0 +1,28 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment files hold credentials; only the examples are committed
+.env
+.env.*
+!.env.example
+
+# Uploaded media lives outside version control
+storage/uploads/*
+!storage/uploads/.gitkeep
+
+# TLS certificates for the production proxy
+infrastructure/nginx/certs/*
+!infrastructure/nginx/certs/.gitkeep
+
+# Database dumps
+backups/
+
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Browser automation output
+.playwright-mcp/

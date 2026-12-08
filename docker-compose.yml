@@ -1,0 +1,165 @@
+# Development stack. Every application is its own image and its own service.
+#
+#   docker compose up -d --build                      start everything
+#   docker compose build student-web                  rebuild one frontend only
+#   docker compose up -d --no-deps student-web        replace one frontend only
+#   docker compose restart api                        restart the API; data is untouched
+#   docker compose run --rm migrate                   apply database migrations
+#
+# Production uses docker-compose.prod.yml instead.
+
+name: lms
+
+x-api-build: &api-build
+  context: ./api
+
+x-database-url: &database-url
+  DATABASE_URL: postgresql://${POSTGRES_USER:-lms}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-lms}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-lms}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # Reachable from this machine only, for local tools. Never published in production.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - data
+
+  # One-shot job: applies pending migrations, then exits.
+  migrate:
+    build: *api-build
+    image: lms/api:dev
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      <<: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - data
+
+  api:
+    build: *api-build
+    image: lms/api:dev
+    restart: unless-stopped
+    environment:
+      <<: *database-url
+      NODE_ENV: production
+      PORT: "4000"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5170,http://localhost:5173,http://localhost:5174,http://localhost:5175}
+      UPLOAD_DIR: /app/uploads
+      # Academy that takes admission applications from the website (its short identifier). Empty: closed.
+      ADMISSIONS_ACADEMY_SLUG: ${ADMISSIONS_ACADEMY_SLUG:-north}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+      # Abuse limits: failed sign-ins per account in 15 minutes, and requests per session per minute.
+      LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-10}
+      API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-600}
+      # Local development is plain HTTP, so the session cookie cannot be marked Secure here.
+      # Production (docker-compose.prod.yml) always uses Secure cookies.
+      COOKIE_SECURE: "false"
+      # Password-reset emails are caught by the mailpit service: http://localhost:8025
+      SMTP_URL: smtp://mailpit:1025
+      # Used only by the seed script (docker compose run --rm api node dist/scripts/seed.js --demo).
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+    volumes:
+      # Uploaded media lives on the host, so it survives container recreation.
+      - ${UPLOADS_HOST_DIR:-./storage/uploads}:/app/uploads
+    ports:
+      - "${API_PORT:-4000}:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - edge
+      - data
+
+  # Development only: catches outgoing email and shows it in a web page. Sends nothing onward.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks:
+      - edge
+
+  # Public website and the login page for students and parents. Reads its content from the API.
+  welcome-web:
+    build:
+      context: ./welcome-web
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
+        VITE_ADMIN_URL: ${PUBLIC_ADMIN_URL:-http://localhost:5173}
+        VITE_STUDENT_URL: ${PUBLIC_STUDENT_URL:-http://localhost:5174}
+        VITE_GUARDIAN_URL: ${PUBLIC_GUARDIAN_URL:-http://localhost:5175}
+    image: lms/welcome-web:dev
+    restart: unless-stopped
+    ports:
+      - "5170:80"
+    networks:
+      - edge
+
+  admin-web:
+    build:
+      context: ./admin-web
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
+        VITE_WELCOME_URL: ${PUBLIC_WELCOME_URL:-http://localhost:5170}
+    image: lms/admin-web:dev
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    networks:
+      - edge
+
+  student-web:
+    build:
+      context: ./student-web
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
+        VITE_WELCOME_URL: ${PUBLIC_WELCOME_URL:-http://localhost:5170}
+    image: lms/student-web:dev
+    restart: unless-stopped
+    ports:
+      - "5174:80"
+    networks:
+      - edge
+
+  guardian-web:
+    build:
+      context: ./guardian-web
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
+        VITE_WELCOME_URL: ${PUBLIC_WELCOME_URL:-http://localhost:5170}
+    image: lms/guardian-web:dev
+    restart: unless-stopped
+    ports:
+      - "5175:80"
+    networks:
+      - edge
+
+networks:
+  # Frontends and the API.
+  edge:
+  # Database traffic. Only api and migrate join it; the frontends have no route to postgres.
+  data:
+
+volumes:
+  pgdata:
