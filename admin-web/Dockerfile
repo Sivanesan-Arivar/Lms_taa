@@ -27,6 +27,8 @@ FROM nginx:stable-alpine AS runtime
 # only together with a rebuild for a different API address.
 ARG VITE_API_URL=http://localhost:4000
 ENV API_ORIGIN=$VITE_API_URL
+ARG VITE_WELCOME_URL=http://localhost:5170
+ENV WELCOME_ORIGIN=$VITE_WELCOME_URL
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 

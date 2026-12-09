@@ -2,7 +2,7 @@
 import { MapPin } from 'lucide-react';
 import type { SiteContent } from '../../contracts';
 
-export type Section = SiteContent['sections'][number];
+export type { Section } from '../../config/navigation';
 export type ExtraLink = SiteContent['header']['extraLinks'][number];
 
 export function NavBadge({ children }: { children: string }) {

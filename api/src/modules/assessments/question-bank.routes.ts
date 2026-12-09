@@ -1,7 +1,11 @@
-// Staff routes for the question bank: list, add, import from a spreadsheet, change, delete.
+// Staff routes for the question bank: list, add, import from a spreadsheet, change, delete,
+// a picture per question, and whether students may practise it.
 import type { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
+import { z } from 'zod';
+import type { Env } from '../../config/env.js';
 import {
+  QUESTION_IMAGE_TYPES,
   importQuestionRowSchema,
   importRequestSchema,
   paginationQuerySchema,
@@ -9,15 +13,36 @@ import {
   type ImportResult,
 } from '../../contracts/index.js';
 import { AppError } from '../../lib/errors.js';
+import { sendStoredFile, type Storage } from '../../lib/storage.js';
 import { requireRole } from '../../middleware/auth.js';
 import { STAFF, idParam, tenantTools } from '../shared/access.js';
-import { conflict } from '../shared/errors.js';
+import { conflict, notFound } from '../shared/errors.js';
+import { receiveUpload, type UploadRules } from '../shared/uploads.js';
 import { buildAnswerKey, checkSubject, loadQuestion, markingData, questionInclude, toQuestion } from './questions.service.js';
 import { json, type Option } from './stored-values.js';
 
-export function questionBankRoutes({ prisma }: { prisma: PrismaClient }): Router {
+const QUESTION_IMAGE_RULES: UploadRules = {
+  types: QUESTION_IMAGE_TYPES,
+  wrongType: 'Add a picture: PNG, JPEG, WebP or GIF',
+  noun: 'Pictures',
+  empty: 'The picture is empty',
+};
+
+interface Deps {
+  prisma: PrismaClient;
+  storage: Storage;
+  env: Pick<Env, 'MAX_UPLOAD_MB'>;
+}
+
+export function questionBankRoutes({ prisma, storage, env }: Deps): Router {
   const router = Router();
   const { scope, audit } = tenantTools(prisma);
+
+  const refuseIfLocked = (row: { assessments: unknown[] }) => {
+    if (row.assessments.length > 0) {
+      throw conflict('This question is used in a published assessment and cannot be changed');
+    }
+  };
 
   router.get('/questions', async (req, res) => {
     const db = scope(requireRole(req, ...STAFF));
@@ -112,9 +137,7 @@ export function questionBankRoutes({ prisma }: { prisma: PrismaClient }): Router
     const input = questionInputSchema.parse(req.body);
     const db = scope(auth);
     const existing = await loadQuestion(db, id);
-    if (existing.assessments.length > 0) {
-      throw conflict('This question is used in a published assessment and cannot be changed');
-    }
+    refuseIfLocked(existing);
     await checkSubject(db, input.subjectId);
     const key = buildAnswerKey(input);
     await db.question.updateMany({
@@ -136,13 +159,96 @@ export function questionBankRoutes({ prisma }: { prisma: PrismaClient }): Router
     const auth = requireRole(req, ...STAFF);
     const { id } = idParam.parse(req.params);
     const db = scope(auth);
-    await loadQuestion(db, id);
+    const existing = await loadQuestion(db, id);
     if ((await db.assessmentQuestion.count({ where: { questionId: id } })) > 0) {
       throw conflict('This question is used in an assessment and cannot be deleted');
     }
     await db.question.deleteMany({ where: { id } });
+    if (existing.imageStoredName) await storage.remove(auth.membership.academyId, existing.imageStoredName);
     await audit(req, auth, 'question.deleted', 'Question', id);
     res.status(204).end();
+  });
+
+  /**
+   * Whether students may practise the question. Allowed even while a published test uses it,
+   * so a past paper's questions can be opened for practice once the test is over.
+   */
+  router.put('/questions/:id/practice', async (req, res) => {
+    const auth = requireRole(req, ...STAFF);
+    const { id } = idParam.parse(req.params);
+    const { practice } = z.object({ practice: z.boolean() }).parse(req.body);
+    const db = scope(auth);
+    await loadQuestion(db, id);
+    await db.question.updateMany({ where: { id }, data: { practice } });
+    await audit(req, auth, practice ? 'question.practice_on' : 'question.practice_off', 'Question', id);
+    res.json({ data: toQuestion(await loadQuestion(db, id)) });
+  });
+
+  /** Adds or replaces the question's picture. The body is the image itself. */
+  router.put('/questions/:id/image', async (req, res) => {
+    const auth = requireRole(req, ...STAFF);
+    const { id } = idParam.parse(req.params);
+    const db = scope(auth);
+    const academyId = auth.membership.academyId;
+    // Checked before the body is read, so a refused request stores nothing.
+    const existing = await loadQuestion(db, id);
+    refuseIfLocked(existing);
+    const saved = await receiveUpload(storage, req, academyId, env.MAX_UPLOAD_MB, QUESTION_IMAGE_RULES);
+    try {
+      await db.question.updateMany({
+        where: { id },
+        data: { imageStoredName: saved.storedName, imageMimeType: saved.mimeType },
+      });
+    } catch (error) {
+      await storage.remove(academyId, saved.storedName);
+      throw error;
+    }
+    if (existing.imageStoredName) await storage.remove(academyId, existing.imageStoredName);
+    await audit(req, auth, 'question.image_set', 'Question', id);
+    res.json({ data: toQuestion(await loadQuestion(db, id)) });
+  });
+
+  router.delete('/questions/:id/image', async (req, res) => {
+    const auth = requireRole(req, ...STAFF);
+    const { id } = idParam.parse(req.params);
+    const db = scope(auth);
+    const existing = await loadQuestion(db, id);
+    refuseIfLocked(existing);
+    if (existing.imageStoredName) {
+      await db.question.updateMany({ where: { id }, data: { imageStoredName: null, imageMimeType: null } });
+      await storage.remove(auth.membership.academyId, existing.imageStoredName);
+      await audit(req, auth, 'question.image_removed', 'Question', id);
+    }
+    res.json({ data: toQuestion(await loadQuestion(db, id)) });
+  });
+
+  /**
+   * The picture. Staff see any question's; a student only a practice question's, or one in a
+   * test they have started, so a picture never shows a test before it opens.
+   */
+  router.get('/questions/:id/image', async (req, res) => {
+    const auth = requireRole(req, ...STAFF, 'STUDENT');
+    const { id } = idParam.parse(req.params);
+    const db = scope(auth);
+    const studentOnly =
+      auth.membership.role === 'STUDENT'
+        ? {
+            OR: [
+              { practice: true },
+              { assessments: { some: { assessment: { attempts: { some: { studentMembershipId: auth.membership.id } } } } } },
+            ],
+          }
+        : {};
+    const row = await db.question.findFirst({ where: { id, ...studentOnly } });
+    if (!row?.imageStoredName || !row.imageMimeType) throw notFound('Picture');
+    try {
+      await sendStoredFile(res, storage.resolve(auth.membership.academyId, row.imageStoredName), {
+        mimeType: row.imageMimeType,
+        name: `question.${QUESTION_IMAGE_TYPES[row.imageMimeType] ?? 'png'}`,
+      });
+    } catch {
+      throw notFound('Picture');
+    }
   });
 
   return router;

@@ -1,10 +1,19 @@
 // The site footer: about text, page links, login links and contact details.
+import { pageLinks, siteHref } from '../../config/navigation';
 import type { SiteContent } from '../../contracts';
 import { telHref } from '../../lib/phone';
 import type { Section } from './HeaderParts';
 
-export function SiteFooter({ content, shown }: { content: SiteContent; shown: Section[] }) {
+interface SiteFooterProps {
+  content: SiteContent;
+  shown: Section[];
+  /** False away from the home page, where section links lead back to it. */
+  onHome?: boolean;
+}
+
+export function SiteFooter({ content, shown, onHome = true }: SiteFooterProps) {
   const { brand, contact, footer, login } = content;
+  const pages = pageLinks(content);
   return (
     <footer className="bg-[#0d1030] text-white/80">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -15,13 +24,20 @@ export function SiteFooter({ content, shown }: { content: SiteContent; shown: Se
           {brand.tagline && <p className="mt-4 text-sm font-semibold text-white">{brand.tagline}</p>}
           {footer.about && <p className="mt-2 text-sm">{footer.about}</p>}
         </div>
-        <nav aria-label="On this page">
+        <nav aria-label="Explore">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-white">Explore</h2>
           <ul className="mt-4 space-y-2 text-sm">
             {shown.map((section) => (
               <li key={section.key}>
-                <a href={`#${section.key}`} className="hover:text-white">
+                <a href={onHome ? `#${section.key}` : `/#${section.key}`} className="hover:text-white">
                   {section.navLabel}
+                </a>
+              </li>
+            ))}
+            {pages.map((page) => (
+              <li key={page.key}>
+                <a href={page.href} className="hover:text-white">
+                  {page.label}
                 </a>
               </li>
             ))}
@@ -44,7 +60,7 @@ export function SiteFooter({ content, shown }: { content: SiteContent; shown: Se
               .filter((link) => link.url !== '')
               .map((link) => (
                 <li key={`${link.label}-${link.url}`}>
-                  <a href={link.url} className="hover:text-white">
+                  <a href={siteHref(link.url, onHome)} className="hover:text-white">
                     {link.label}
                   </a>
                 </li>

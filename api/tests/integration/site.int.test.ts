@@ -4,6 +4,8 @@ import {
   defaultSiteContent,
   sessionResponseSchema,
   siteContentResponseSchema,
+  siteImageListResponseSchema,
+  siteImageResponseSchema,
   type SiteContent,
 } from '../../src/contracts/index.js';
 import {
@@ -37,11 +39,13 @@ afterAll(async () => {
   await ctx.close();
 });
 
-const edited = (): SiteContent => ({
-  ...defaultSiteContent,
-  hero: { ...defaultSiteContent.hero, title: 'A new headline' },
-  theme: { ...defaultSiteContent.theme, primary: '#112233' },
-});
+/** A deep copy, so a test that breaks one field never changes the shared defaults. */
+const edited = (): SiteContent => {
+  const content = structuredClone(defaultSiteContent);
+  content.hero.title = 'A new headline';
+  content.theme.primary = '#112233';
+  return content;
+};
 
 describe('welcome website content', () => {
   it('is readable by anyone and starts as the defaults', async () => {
@@ -119,6 +123,86 @@ describe('welcome website content', () => {
     expect((await put(sections)).status).toBe(400);
 
     expect(await ctx.prisma.siteContent.count()).toBe(0);
+  });
+
+  it('loads content saved before the About, Faculty, Gallery and search-engine parts existed', async () => {
+    const { about: _about, faculty: _faculty, gallery: _gallery, seo: _seo, ...older } = edited();
+    await ctx.prisma.siteContent.create({ data: { id: 'welcome', content: older } });
+    const content = siteContentResponseSchema.parse((await request(ctx.app).get('/api/v1/site/content')).body).data;
+    expect(content.hero.title).toBe('A new headline');
+    expect(content.about).toEqual(defaultSiteContent.about);
+    expect(content.seo.title).toBe(defaultSiteContent.seo.title);
+  });
+
+  it('saves faculty, gallery and search-engine details, and refuses unsafe picture addresses', async () => {
+    const root = await signIn(ctx.app, seed.systemAdminEmail);
+    const put = (content: SiteContent) =>
+      root.agent.put('/api/v1/site/content').set('Origin', PORTAL_ORIGIN).set('X-CSRF-Token', root.session.csrfToken).send(content);
+    const pages = edited();
+    pages.faculty = { ...pages.faculty, visible: true, items: [{ name: 'R. Kumar', subject: 'Physics', qualification: 'M.Sc., B.Ed.', experience: '12 years', photoUrl: '', bio: '' }] };
+    pages.gallery = { ...pages.gallery, visible: true, items: [{ imageUrl: 'https://example.org/a.jpg', caption: 'Annual day', album: 'Events' }] };
+    pages.seo = { ...pages.seo, siteUrl: 'https://www.example.org' };
+    expect((await put(pages)).status).toBe(200);
+
+    const unsafe = edited();
+    unsafe.gallery.items = [{ imageUrl: 'javascript:alert(1)', caption: '', album: '' }];
+    expect((await put(unsafe)).status).toBe(400);
+    const badSite = edited();
+    badSite.seo.siteUrl = 'https://example.org/path?x=1';
+    expect((await put(badSite)).status).toBe(400);
+  });
+});
+
+describe('pictures for the welcome website', () => {
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const upload = (as: Awaited<ReturnType<typeof signIn>>, bytes = png, type = 'image/png') =>
+    as.agent
+      .post('/api/v1/site/images')
+      .set('Origin', PORTAL_ORIGIN)
+      .set('X-CSRF-Token', as.session.csrfToken)
+      .set('Content-Type', type)
+      .set('X-File-Name', encodeURIComponent('Annual day.png'))
+      .send(bytes);
+
+  beforeEach(async () => {
+    await ctx.prisma.siteImage.deleteMany();
+  });
+
+  it('are uploaded by a platform administrator and served to anyone at their address', async () => {
+    const root = await signIn(ctx.app, seed.systemAdminEmail);
+    const uploaded = await upload(root);
+    expect(uploaded.status).toBe(201);
+    const image = siteImageResponseSchema.parse(uploaded.body).data;
+    expect(image).toMatchObject({ name: 'Annual day.png', mimeType: 'image/png', sizeBytes: png.length });
+    expect(image.url).toMatch(new RegExp(`/api/v1/site/images/${image.id}$`));
+
+    const served = await request(ctx.app).get(`/api/v1/site/images/${image.id}`);
+    expect(served.status).toBe(200);
+    expect(served.headers['content-type']).toBe('image/png');
+    expect(served.headers['cache-control']).toContain('public');
+    expect(served.headers['cross-origin-resource-policy']).toBe('cross-origin');
+
+    const list = siteImageListResponseSchema.parse((await root.get('/site/images')).body);
+    expect(list.data.map((item) => item.id)).toEqual([image.id]);
+
+    expect((await root.del(`/site/images/${image.id}`)).status).toBe(204);
+    expect((await request(ctx.app).get(`/api/v1/site/images/${image.id}`)).status).toBe(404);
+  });
+
+  it('cannot be uploaded, listed or deleted by anyone else, and must be a picture', async () => {
+    const root = await signIn(ctx.app, seed.systemAdminEmail);
+    expect((await upload(root, Buffer.from('<svg onload=alert(1)>'), 'image/svg+xml')).status).toBe(400);
+    const id = (await upload(root)).body.data.id as string;
+    for (const role of ['ACADEMY_ADMIN', 'TEACHER', 'STUDENT'] as const) {
+      const user = await signIn(ctx.app, seed.north.members[role].email);
+      expect((await upload(user)).status, role).toBe(403);
+      expect((await user.get('/site/images')).status, role).toBe(403);
+      expect((await user.del(`/site/images/${id}`)).status, role).toBe(403);
+    }
+    expect(await ctx.prisma.siteImage.count()).toBe(1);
   });
 });
 

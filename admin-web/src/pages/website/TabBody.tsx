@@ -13,6 +13,9 @@ import {
   TestimonialsEditor,
 } from './editors/ListEditors';
 import { PageOrderEditor } from './editors/PageOrderEditor';
+import { AboutEditor, FacultyEditor, GalleryEditor } from './editors/PageEditors';
+import { PicturesEditor } from './editors/PicturesEditor';
+import { SeoEditor } from './editors/SeoEditor';
 import type { Change, TabId } from './tabs';
 
 export function TabBody(props: { tab: TabId; draft: SiteContent; change: Change; setSections: (sections: SiteContent['sections']) => void }) {
@@ -45,5 +48,15 @@ export function TabBody(props: { tab: TabId; draft: SiteContent; change: Change;
       return <LoginEditor draft={draft} change={change} />;
     case 'footer':
       return <FooterEditor draft={draft} change={change} />;
+    case 'about':
+      return <AboutEditor draft={draft} change={change} />;
+    case 'faculty':
+      return <FacultyEditor draft={draft} change={change} />;
+    case 'gallery':
+      return <GalleryEditor draft={draft} change={change} />;
+    case 'seo':
+      return <SeoEditor draft={draft} change={change} />;
+    case 'pictures':
+      return <PicturesEditor />;
   }
 }

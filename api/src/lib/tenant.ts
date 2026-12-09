@@ -40,6 +40,7 @@ const TENANT_MODELS = new Set([
   'AdmissionForm',
   'Notification',
   'NotificationRecipient',
+  'PracticeAnswer',
 ]);
 
 const WHERE_OPERATIONS = new Set([

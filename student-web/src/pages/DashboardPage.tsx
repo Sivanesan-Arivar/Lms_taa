@@ -5,6 +5,7 @@ import { apiGet } from '../api/client';
 import { MyClassesCard } from '../components/MyClassesCard';
 import { studentOverviewResponseSchema } from '../contracts';
 import { useSession } from '../session/SessionProvider';
+import { WeakTopicsCard } from './practice';
 import { Agenda, attendanceRate } from './school-life';
 import { TodayCard } from './timetable';
 
@@ -81,6 +82,8 @@ export function DashboardPage() {
           </section>
         </>
       )}
+
+      <WeakTopicsCard />
 
       <MyClassesCard />
     </div>

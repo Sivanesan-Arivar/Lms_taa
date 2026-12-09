@@ -106,6 +106,18 @@ export const operations: Operation[] = [
   { method: 'post', path: '/questions/import', tag: 'Question bank', summary: 'Add many questions from spreadsheet rows; each row is checked and reported', access: STAFF, body: c.importRequestSchema, response: c.importResultResponseSchema },
   { method: 'patch', path: '/questions/:id', tag: 'Assessments', summary: 'Change a question (refused once a published assessment uses it)', access: STAFF, body: c.questionInputSchema, response: c.questionResponseSchema },
   { method: 'delete', path: '/questions/:id', tag: 'Assessments', summary: 'Delete an unused question', access: STAFF, status: 204 },
+  { method: 'put', path: '/questions/:id/practice', tag: 'Question bank', summary: 'Open or close a question for student practice (allowed while a test uses it)', access: STAFF, body: z.object({ practice: z.boolean() }), response: c.questionResponseSchema },
+  { method: 'put', path: '/questions/:id/image', tag: 'Question bank', summary: 'Add or replace the picture (the body is the image)', access: STAFF, body: 'file', response: c.questionResponseSchema },
+  { method: 'delete', path: '/questions/:id/image', tag: 'Question bank', summary: 'Remove the picture', access: STAFF, response: c.questionResponseSchema },
+  { method: 'get', path: '/questions/:id/image', tag: 'Question bank', summary: 'The picture (students: practice questions and tests they have started)', access: [...STAFF, 'STUDENT'], response: 'file' },
+
+  // ---- Practice and weak topics
+  { method: 'get', path: '/student/practice', tag: 'Practice', summary: 'Practice questions available, by subject and topic', access: STUDENT, response: c.practiceCatalogResponseSchema },
+  { method: 'post', path: '/student/practice/session', tag: 'Practice', summary: 'A random set of practice questions for a subject or topic, without answers', access: STUDENT, body: c.practiceSessionRequestSchema, response: c.practiceSessionResponseSchema },
+  { method: 'post', path: '/student/practice/answers', tag: 'Practice', summary: 'Check one practice answer and get the right answer', access: STUDENT, body: c.practiceAnswerRequestSchema, response: c.practiceAnswerResponseSchema },
+  { method: 'get', path: '/student/weak-topics', tag: 'Practice', summary: 'My topics from marked tests and practice, weakest first', access: STUDENT, response: c.weakTopicListResponseSchema },
+  { method: 'get', path: '/guardian/children/:id/weak-topics', tag: 'Practice', summary: "A linked child's topics, weakest first", access: GUARDIAN, response: c.weakTopicListResponseSchema },
+  { method: 'get', path: '/students/:id/weak-topics', tag: 'Practice', summary: "A student's topics, weakest first", access: STAFF, response: c.weakTopicListResponseSchema },
   { method: 'get', path: '/assessments', tag: 'Assessments', summary: 'List assessments', access: STAFF, query: page, response: c.assessmentListResponseSchema },
   { method: 'post', path: '/assessments', tag: 'Assessments', summary: 'Create an assessment', access: STAFF, body: c.assessmentInputSchema, response: c.assessmentResponseSchema, status: 201 },
   { method: 'get', path: '/assessments/:id', tag: 'Assessments', summary: 'An assessment with its questions and classes', access: STAFF, response: c.assessmentDetailResponseSchema },
@@ -140,6 +152,10 @@ export const operations: Operation[] = [
   // ---- Welcome website
   { method: 'get', path: '/site/content', tag: 'Welcome website', summary: 'Everything the public welcome website shows and how it looks', access: 'public', response: c.siteContentResponseSchema },
   { method: 'put', path: '/site/content', tag: 'Welcome website', summary: 'Replace the welcome website content and design', access: 'system-admin', body: c.siteContentSchema, response: c.siteContentResponseSchema },
+  { method: 'get', path: '/site/images', tag: 'Welcome website', summary: 'Pictures uploaded for the website, newest first', access: 'system-admin', query: page, response: c.siteImageListResponseSchema },
+  { method: 'post', path: '/site/images', tag: 'Welcome website', summary: 'Upload a picture (the body is the image); returns its public address', access: 'system-admin', body: 'file', response: c.siteImageResponseSchema, status: 201 },
+  { method: 'delete', path: '/site/images/:id', tag: 'Welcome website', summary: 'Delete a picture', access: 'system-admin', status: 204 },
+  { method: 'get', path: '/site/images/:id', tag: 'Welcome website', summary: 'A website picture', access: 'public', response: 'file' },
 
   // ---- Homework images
   { method: 'post', path: '/assignments/:id/images', tag: 'Assignments', summary: 'Add an image to the homework (the body is the image)', access: STAFF, body: 'file', response: c.assignmentResponseSchema, status: 201 },

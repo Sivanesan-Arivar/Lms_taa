@@ -1,4 +1,5 @@
-// Add or edit one question in a window: kind, subject, topic, marking scheme and answer.
+// Add or edit one question in a window: kind, subject, topic, marking scheme, answer, an
+// optional picture and whether students may practise it.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { apiSend } from '../../api/client';
@@ -16,6 +17,7 @@ import {
 } from '../../contracts';
 import { errorText } from '../../lib/errors';
 import { AnswerChoices } from './AnswerChoices';
+import { QuestionPictureField, type PictureChange } from './QuestionPictureField';
 
 export function QuestionForm(props: {
   initial?: Question;
@@ -37,6 +39,8 @@ export function QuestionForm(props: {
   const [topic, setTopic] = useState(initial?.topic ?? '');
   const [numericAnswer, setNumericAnswer] = useState(initial?.numericAnswer === null || initial?.numericAnswer === undefined ? '' : String(initial.numericAnswer));
   const [tolerance, setTolerance] = useState(String(initial?.tolerance ?? 0));
+  const [practice, setPractice] = useState(initial?.practice ?? false);
+  const [picture, setPicture] = useState<PictureChange>({ kind: 'keep' });
   const preset = MARKING_PRESETS.find((item) => String(item.points) === points && String(item.negativePoints) === negativePoints)?.id ?? '';
   const isChoice = type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE';
   const [options, setOptions] = useState<string[]>(() =>
@@ -49,7 +53,7 @@ export function QuestionForm(props: {
   );
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body = {
         type,
         text,
@@ -59,11 +63,19 @@ export function QuestionForm(props: {
         topic: topic.trim(),
         ...(isChoice ? { options, correct } : type === 'TRUE_FALSE' ? { correct } : {}),
         ...(type === 'NUMERIC' ? { numericAnswer: Number(numericAnswer.replace(',', '.')), tolerance: Number(tolerance || 0) } : {}),
+        practice,
       };
-      if (initial) return apiSend('PATCH', `/questions/${initial.id}`, body);
-      return apiSend('POST', '/questions', body, questionResponseSchema).then((created) =>
-        props.onCreated?.(created.data),
-      );
+      const saved = initial
+        ? await apiSend('PATCH', `/questions/${initial.id}`, body, questionResponseSchema)
+        : await apiSend('POST', '/questions', body, questionResponseSchema);
+      // The picture goes up once the question exists: the body of that request is the image.
+      let question = saved.data;
+      if (picture.kind === 'new') {
+        question = (await apiSend('PUT', `/questions/${question.id}/image`, picture.file, questionResponseSchema)).data;
+      } else if (picture.kind === 'remove' && question.image) {
+        question = (await apiSend('DELETE', `/questions/${question.id}/image`, undefined, questionResponseSchema)).data;
+      }
+      if (!initial) await props.onCreated?.(question);
     },
     onSuccess: async () => {
       showToast(initial ? 'Question saved' : 'Question added');
@@ -225,6 +237,8 @@ export function QuestionForm(props: {
         </div>
       )}
 
+      <QuestionPictureField current={initial?.image ?? null} change={picture} onChange={setPicture} />
+
       {type !== 'SHORT_TEXT' && type !== 'NUMERIC' && (
         <AnswerChoices
           type={type}
@@ -235,6 +249,23 @@ export function QuestionForm(props: {
           removeOption={removeOption}
         />
       )}
+
+      <label className="mt-4 flex items-start gap-2.5 rounded-xl border border-line p-3 text-sm text-ink">
+        <input
+          type="checkbox"
+          checked={practice}
+          onChange={(event) => setPractice(event.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-primary"
+        />
+        <span>
+          <span className="font-medium">Students may practise this question</span>
+          <span className="mt-0.5 block text-xs text-muted">
+            {type === 'SHORT_TEXT'
+              ? 'Written answers need a teacher, so they are never shown in practice.'
+              : 'They see the right answer as soon as they answer. Leave this off for questions in a test that has not been held yet.'}
+          </span>
+        </span>
+      </label>
 
       {save.isError && (
         <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">

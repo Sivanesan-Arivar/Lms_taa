@@ -110,10 +110,10 @@ export function createApp({ env, logger, checkDatabase, prisma, mailer }: AppDep
   v1.use(academicsRouter({ prisma }));
   const storage = createStorage(env.UPLOAD_DIR);
   v1.use(coursesRouter({ prisma, env, storage }));
-  v1.use(assessmentsRouter({ prisma }));
+  v1.use(assessmentsRouter({ prisma, storage, env }));
   v1.use(schoolLifeRouter({ prisma, env, storage }));
   v1.use(reportsRouter({ prisma }));
-  v1.use(siteRouter({ prisma, logger }));
+  v1.use(siteRouter({ prisma, logger, storage, env }));
   v1.use(admissionsRouter({ prisma, env }));
   v1.use(markingRouter({ prisma }));
   v1.use(timetableRouter({ prisma }));

@@ -109,6 +109,8 @@ services:
         VITE_ADMIN_URL: ${PUBLIC_ADMIN_URL:-http://localhost:5173}
         VITE_STUDENT_URL: ${PUBLIC_STUDENT_URL:-http://localhost:5174}
         VITE_GUARDIAN_URL: ${PUBLIC_GUARDIAN_URL:-http://localhost:5175}
+        # The site's own address, for the sitemap, robots.txt and link previews.
+        VITE_WELCOME_URL: ${PUBLIC_WELCOME_URL:-http://localhost:5170}
     image: lms/welcome-web:dev
     restart: unless-stopped
     ports:

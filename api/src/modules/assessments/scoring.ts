@@ -60,6 +60,8 @@ export function outcomeOfMarked(type: QuestionType, outcome: Outcome, awarded: n
 
 /** One question as it went in one attempt, ready for counting. */
 export interface QuestionResult {
+  /** The subject's id, when the question has one. */
+  subjectId?: string | null;
   section: string;
   topic: string;
   outcome: Outcome;

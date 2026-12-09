@@ -1,14 +1,7 @@
 // The achievers' cards, each with the student's initials as an avatar.
 import type { SiteContent } from '../../../contracts';
+import { initials } from '../../../lib/initials';
 import { SectionHeading } from '../SectionHeading';
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
 
 export function AchieversSection({ achievers }: { achievers: SiteContent['achievers'] }) {
   return (

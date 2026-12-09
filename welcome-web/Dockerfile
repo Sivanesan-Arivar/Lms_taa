@@ -17,19 +17,25 @@ ARG VITE_API_URL=http://localhost:4000
 ARG VITE_ADMIN_URL=http://localhost:5173
 ARG VITE_STUDENT_URL=http://localhost:5174
 ARG VITE_GUARDIAN_URL=http://localhost:5175
+# This website's own public address: the share image in index.html needs a full address.
+ARG VITE_WELCOME_URL=http://localhost:5170
 ENV VITE_API_URL=$VITE_API_URL \
     VITE_ADMIN_URL=$VITE_ADMIN_URL \
     VITE_STUDENT_URL=$VITE_STUDENT_URL \
-    VITE_GUARDIAN_URL=$VITE_GUARDIAN_URL
+    VITE_GUARDIAN_URL=$VITE_GUARDIAN_URL \
+    VITE_WELCOME_URL=$VITE_WELCOME_URL
 
 RUN npm run build
 
 
 FROM nginx:stable-alpine AS runtime
-# The same public API address the bundle was built with goes into the Content-Security-Policy.
-# The nginx image fills ${API_ORIGIN} into the template at start-up.
+# The same public API address the bundle was built with goes into the Content-Security-Policy,
+# and the site's own public address into robots.txt and sitemap.xml. The nginx image fills
+# ${API_ORIGIN} and ${SITE_ORIGIN} into the template at start-up.
 ARG VITE_API_URL=http://localhost:4000
-ENV API_ORIGIN=$VITE_API_URL
+ARG VITE_WELCOME_URL=http://localhost:5170
+ENV API_ORIGIN=$VITE_API_URL \
+    SITE_ORIGIN=$VITE_WELCOME_URL
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 

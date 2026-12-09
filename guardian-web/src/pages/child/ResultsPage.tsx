@@ -1,9 +1,10 @@
-// The child's exam and quiz results.
+// The child's exam and quiz results, and the topics they should revise.
 import { ChildPage } from '../../components/ChildContext';
 import { Empty } from '../../components/Empty';
 import { Pill } from '../../components/Pill';
 import type { Result } from '../../contracts';
 import { card } from '../../lib/styles';
+import { TopicsToRevise } from './TopicsToRevise';
 import { formatWhen } from './status';
 
 function ResultRow({ result }: { result: Result }) {
@@ -34,20 +35,23 @@ export function ResultsPage() {
   return (
     <ChildPage>
       {(overview) => (
-        <section className={card} aria-labelledby="results-title">
-          <h2 id="results-title" className="px-5 pt-5 text-base font-semibold text-ink">
-            Exams and quizzes
-          </h2>
-          {overview.results.length === 0 ? (
-            <Empty>No exam or quiz has been handed in yet.</Empty>
-          ) : (
-            <ul className="mt-3 divide-y divide-line">
-              {overview.results.map((result) => (
-                <ResultRow key={result.attemptId} result={result} />
-              ))}
-            </ul>
-          )}
-        </section>
+        <>
+          <section className={card} aria-labelledby="results-title">
+            <h2 id="results-title" className="px-5 pt-5 text-base font-semibold text-ink">
+              Exams and quizzes
+            </h2>
+            {overview.results.length === 0 ? (
+              <Empty>No exam or quiz has been handed in yet.</Empty>
+            ) : (
+              <ul className="mt-3 divide-y divide-line">
+                {overview.results.map((result) => (
+                  <ResultRow key={result.attemptId} result={result} />
+                ))}
+              </ul>
+            )}
+          </section>
+          <TopicsToRevise childId={overview.student.membershipId} />
+        </>
       )}
     </ChildPage>
   );

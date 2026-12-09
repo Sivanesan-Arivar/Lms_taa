@@ -48,7 +48,8 @@ export function Items<T>(props: {
   max: number;
   blank: T;
   onChange: (items: T[]) => void;
-  children: (item: T, change: (patch: Partial<T>) => void) => ReactNode;
+  /** `change` merges a patch into an entry that is an object; `replace` swaps the whole entry (for plain text). */
+  children: (item: T, change: (patch: Partial<T>) => void, replace: (value: T) => void) => ReactNode;
 }) {
   const { items, onChange, name } = props;
   return (
@@ -73,8 +74,10 @@ export function Items<T>(props: {
             />
           </div>
           <div className="mt-3 space-y-3">
-            {props.children(item, (patch) =>
-              onChange(items.map((entry, position) => (position === index ? { ...entry, ...patch } : entry))),
+            {props.children(
+              item,
+              (patch) => onChange(items.map((entry, position) => (position === index ? { ...entry, ...patch } : entry))),
+              (value) => onChange(items.map((entry, position) => (position === index ? value : entry))),
             )}
           </div>
         </div>

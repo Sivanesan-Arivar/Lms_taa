@@ -1,4 +1,5 @@
 // Picks the section component for a key of the landing page.
+import { hasContent } from '../../../config/navigation';
 import type { SiteContent, SiteSectionKey } from '../../../contracts';
 import { AchieversSection } from './AchieversSection';
 import { ContactSection } from './ContactSection';
@@ -8,10 +9,7 @@ import { ProgrammesSection } from './ProgrammesSection';
 import { StatsSection } from './StatsSection';
 import { TestimonialsSection } from './TestimonialsSection';
 
-/** A section with nothing in it is left out, whatever its switch says. */
-export function hasContent(content: SiteContent, key: SiteSectionKey): boolean {
-  return key === 'contact' ? true : content[key].items.length > 0;
-}
+export { hasContent };
 
 /** The parts of the page below the hero, by key. Each is shown only when it has something in it. */
 export function SectionBody({ content, sectionKey }: { content: SiteContent; sectionKey: SiteSectionKey }) {

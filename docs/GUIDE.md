@@ -216,7 +216,20 @@ What a visitor sees, top to bottom. Everything in it is editable in the Website 
 | FAQs | Questions that open and close |
 | Contact | Address, phones, emails, optional hours and map link, an enquiry button |
 | Sign-in band | "Already studying with TAA?" with Student Login and Parent Login buttons |
-| Footer | Logo, about text, section links, login links, extra links, contact, copyright |
+| Footer | Logo, about text, section links, links to the About, Faculty and Gallery pages, login links, extra links, contact, copyright |
+
+**Pages of their own** (each shown in the menu only when switched on in the Website editor):
+
+| Page | What it shows |
+|---|---|
+| `/about` | The academy's story, an optional picture, highlight figures, mission and vision |
+| `/faculty` | A card per teacher: photo (or initials), subject, qualification, experience, a few words; filter by subject |
+| `/gallery` | Photos with captions, grouped into albums; click one to view it large (arrow keys move, Esc closes) |
+
+**Search engines and link previews:** every page sets its title, description, keywords and the
+picture shown when the link is shared on WhatsApp or Facebook, from the **Search engines** tab.
+`/sitemap.xml` and `/robots.txt` are served with the site's own address (set by
+`PUBLIC_WELCOME_URL` in development, the domain in production).
 
 If the API cannot be reached, the website still shows: it uses the content it last received, or
 the built-in starting content.
@@ -244,6 +257,11 @@ the built-in starting content.
    as they go. Choice questions are marked the moment it is handed in; written answers are
    marked by a teacher.
 7. **Results**: every marked test and assignment.
+   **Practice**: choose a subject (and a topic) and how many questions; answer one at a time and
+   press **Check** to see at once whether it was right and what the right answer is. The
+   **My weak topics** tab lists topics weakest first, from marked tests and practice, each with
+   **Practise this topic**. The dashboard shows the three weakest as **Topics to revise**.
+   Questions may carry a picture (a diagram or a graph), in tests and in practice.
 8. **Timetable**: a **Live now** card with **Join live class** and a countdown to the next class;
    **Day** view (choose a day, classes on a timeline with free gaps) and **Week** view.
    **Attendance** and **Calendar**: their record, and a **Month** grid (or **List**) of tests, due
@@ -259,6 +277,7 @@ the built-in starting content.
 2. **Overview**: the child's attendance, marked results, assignments not handed in, courses, and
    what is coming up. A parent with more than one linked child chooses which child to see.
 3. **Attendance**, **Results**, **Coursework**, **Calendar**: the child's records, read-only.
+   **Results** ends with **Topics to revise**: the child's weakest topics from tests and practice.
    A parent who has applied but whose child is not admitted yet sees a link to their application.
 4. **Admission**: each application, its stage (Applied → Contacted → Test / visit → Decision) and
    what that stage means. The academy's internal notes are never shown to parents.
@@ -303,6 +322,12 @@ Course and assessment pages show a short checklist ("Add a lesson", "Upload a vi
   see **rank, percentile**, right / wrong / blank, a score per subject, and topics to work on first.
 - **Staff:** each exam page has **Results and ranks**: the rank list with section scores, topic
   accuracy across the class (weakest first) and **Export to Excel**.
+- **Pictures:** a question can carry one picture (PNG, JPEG, WebP or GIF), added in the question
+  window. Students see a test question's picture only once they have started that test.
+- **Practice:** tick **Students may practise this question**, or press **Open for practice** in
+  the Question Bank (allowed even when a published test uses it, to open a past paper after the
+  test). Students then see the answer as soon as they answer, so leave it off for questions in a
+  test that has not been held yet. Written-answer questions are never used for practice.
 
 ### Teachers
 
@@ -436,7 +461,7 @@ The platform administrator runs the platform, not one academy.
 
 | Tab | What you can change |
 |---|---|
-| Design | Academy name, short name, tagline, logo address; main, second and highlight colours; banner gradient; login-page gradient (with previews); font (Poppins, System, Serif); corner style (round, soft, square) |
+| Design | Academy name, short name, tagline, logo (upload, choose an uploaded picture, or an address); main, second and highlight colours; banner gradient; login-page gradient (with previews); font (Poppins, System, Serif); corner style (round, soft, square) |
 | Header | Announcement strip (on/off, text, link); location and its link; phone number; Login button text; extra menu links with optional badges |
 | Top banner | Small label, headline, text, two buttons and their links, short points, goal tiles (title, detail, colour) |
 | Page order | The order of the sections below the banner, whether each is shown, and its name in the menu |
@@ -449,6 +474,11 @@ The platform administrator runs the platform, not one academy.
 | Contact | Section heading, address lines, phones, emails, opening hours, map link, enquiry button |
 | Login page | Title, text, the names and descriptions of Student Login and Parent Login, help text |
 | Footer | About text, copyright line (the year is added automatically), links |
+| About page | Show or hide, name in the menu, heading, picture, paragraphs, mission, vision, highlight figures |
+| Faculty page | Show or hide, name in the menu, heading, and each teacher: name, subject, qualification, experience, photo, a few words |
+| Gallery page | Show or hide, name in the menu, heading; **Add photos** uploads several at once; each photo has a caption and an album |
+| Search engines | Title and description shown on Google (with a preview and length counters), keywords, website address, town and state, link-preview picture |
+| Pictures | Every picture uploaded for the website: upload more, copy an address, delete. These take effect at once, without Save and publish |
 
 List entries can be added, removed and moved up or down. A section with no entries is hidden
 automatically, whatever its Show switch says.
@@ -458,8 +488,9 @@ automatically, whatever its Show switch says.
 - Links must start with `https://`, `http://`, `mailto:`, `tel:`, `#` (a part of the page) or
   `/` (a page of the website, such as `/login`). Anything else, such as `javascript:`, is
   refused.
-- The logo must be `/taa-logo.png` (the logo that comes with the website) or an `https://` image
-  address.
+- Pictures must be `/taa-logo.png` (the logo that comes with the website), an uploaded picture
+  or an `https://` image address. Uploads are PNG, JPEG, WebP or GIF up to 8 MB; SVG is refused
+  because it can carry scripts. Uploaded pictures are public, like the website.
 - Colours are six-digit codes such as `#27348b`. The banner and login page have white text, so
   keep their colours dark.
 - Everything is shown as plain text. HTML typed into a field is displayed, never run.
@@ -556,8 +587,8 @@ deployment, upgrades, rollback, backups and restores are in [deployment.md](depl
 | Website | `cd welcome-web && npm test` | content rendering, phone menu, login page |
 | Contracts | `node infrastructure/scripts/sync-contracts.mjs --check` | every project has the same copy of the API contracts |
 
-On Windows, run Vitest from PowerShell. Last full run (9 December 2026): API 25 unit and 151
-integration tests; admin 54, student 39, guardian 26, website 15; all passing. The checks to run
+On Windows, run Vitest from PowerShell. Last full run (9 December 2026): API 25 unit and 166
+integration tests; admin 60, student 47, guardian 29, website 32; all passing. The checks to run
 before every commit are listed in [CONVENTIONS.md](CONVENTIONS.md).
 
 ---

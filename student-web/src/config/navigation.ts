@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Library,
   Settings,
+  Target,
   type LucideIcon,
 } from 'lucide-react';
 import type { SessionInfo } from '../contracts';
@@ -37,6 +38,7 @@ export const navigation: NavGroup[] = [
       { label: 'Assignments', path: '/assignments', icon: ClipboardList },
       { label: 'Exams & Quizzes', path: '/assessments', icon: FileCheck2 },
       { label: 'Results', path: '/results', icon: Award },
+      { label: 'Practice', path: '/practice', icon: Target },
     ],
   },
   {

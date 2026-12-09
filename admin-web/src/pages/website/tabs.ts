@@ -17,6 +17,11 @@ export const tabs = [
   { id: 'contact', label: 'Contact' },
   { id: 'login', label: 'Login page' },
   { id: 'footer', label: 'Footer' },
+  { id: 'about', label: 'About page' },
+  { id: 'faculty', label: 'Faculty page' },
+  { id: 'gallery', label: 'Gallery page' },
+  { id: 'seo', label: 'Search engines' },
+  { id: 'pictures', label: 'Pictures' },
 ] as const;
 export type TabId = (typeof tabs)[number]['id'];
 
@@ -56,4 +61,8 @@ export const tabOf: Record<keyof SiteContent, TabId> = {
   contact: 'contact',
   login: 'login',
   footer: 'footer',
+  about: 'about',
+  faculty: 'faculty',
+  gallery: 'gallery',
+  seo: 'seo',
 };

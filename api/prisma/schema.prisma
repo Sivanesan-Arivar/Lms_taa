@@ -95,6 +95,7 @@ model AcademyMembership {
   teaching     ClassTeacher[]
   sentNotices  Notification[]
   notices      NotificationRecipient[]
+  practice     PracticeAnswer[]
 
   @@unique([academyId, userId, role])
   // Lets later tables reference a membership with a composite (academy_id, id) foreign key.
@@ -375,32 +376,56 @@ enum QuestionType {
 }
 
 model Question {
-  id             String       @id @default(uuid()) @db.Uuid
-  academyId      String       @map("academy_id") @db.Uuid
-  subjectId      String?      @map("subject_id") @db.Uuid
-  type           QuestionType
-  text           String
+  id              String       @id @default(uuid()) @db.Uuid
+  academyId       String       @map("academy_id") @db.Uuid
+  subjectId       String?      @map("subject_id") @db.Uuid
+  type            QuestionType
+  text            String
   /// [{ id, text }] for choice questions; empty for SHORT_TEXT.
-  options        Json         @default("[]")
+  options         Json         @default("[]")
   /// Ids of the correct options. Never sent to a student before the attempt is graded.
-  correct        Json         @default("[]")
-  points         Int          @default(1)
+  correct         Json         @default("[]")
+  points          Int          @default(1)
   /// Marks taken off for a wrong answer (NEET/JEE negative marking). 0: no penalty. Blank answers lose nothing.
-  negativePoints Int          @default(0) @map("negative_points")
+  negativePoints  Int          @default(0) @map("negative_points")
   /// Free-text topic within the subject, for topic-wise analysis (for example "Thermodynamics").
-  topic          String       @default("")
+  topic           String       @default("")
   /// NUMERIC only: the correct value and how far an answer may be from it.
-  numericAnswer  Float?       @map("numeric_answer")
-  tolerance      Float        @default(0)
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  numericAnswer   Float?       @map("numeric_answer")
+  tolerance       Float        @default(0)
+  /// A picture shown with the question (a diagram, a graph): the stored file and its type.
+  imageStoredName String?      @map("image_stored_name")
+  imageMimeType   String?      @map("image_mime_type")
+  /// Students may practise this question at any time and see its answer straight away.
+  practice        Boolean      @default(false)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   subject     Subject?             @relation(fields: [academyId, subjectId], references: [academyId, id], onDelete: Restrict)
   assessments AssessmentQuestion[]
+  practiced   PracticeAnswer[]
 
   @@unique([academyId, id])
   @@index([academyId, subjectId])
+  @@index([academyId, practice])
   @@map("questions")
+}
+
+/// One answer a student gave while practising, kept for their weak-topic list.
+model PracticeAnswer {
+  id                  String   @id @default(uuid()) @db.Uuid
+  academyId           String   @map("academy_id") @db.Uuid
+  studentMembershipId String   @map("student_membership_id") @db.Uuid
+  questionId          String   @map("question_id") @db.Uuid
+  correct             Boolean
+  answeredAt          DateTime @default(now()) @map("answered_at") @db.Timestamptz(3)
+
+  student  AcademyMembership @relation(fields: [academyId, studentMembershipId], references: [academyId, id], onDelete: Cascade)
+  question Question          @relation(fields: [academyId, questionId], references: [academyId, id], onDelete: Cascade)
+
+  @@index([academyId, studentMembershipId])
+  @@index([academyId, questionId])
+  @@map("practice_answers")
 }
 
 enum AssessmentStatus {
@@ -644,6 +669,19 @@ model SiteContent {
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("site_content")
+}
+
+/// A picture uploaded for the welcome website (logo, faculty photo, gallery). Public, like the site.
+model SiteImage {
+  id               String   @id @default(uuid()) @db.Uuid
+  storedName       String   @unique @map("stored_name")
+  originalName     String   @map("original_name")
+  mimeType         String   @map("mime_type")
+  sizeBytes        Int      @map("size_bytes")
+  uploadedByUserId String?  @map("uploaded_by_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("site_images")
 }
 
 // ---------------------------------------------------------------------------

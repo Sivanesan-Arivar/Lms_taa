@@ -27,6 +27,18 @@ function stub(user: SessionInfo) {
       return json({ data: content });
     }
     if (url.endsWith('/site/content')) return json({ data: content });
+    if (url.endsWith('/site/images') && method === 'POST') {
+      const image = {
+        id: 'img-1',
+        url: 'http://localhost:4000/api/v1/site/images/img-1',
+        name: decodeURIComponent(String((init?.headers as Record<string, string>)['X-File-Name'])),
+        mimeType: 'image/png',
+        sizeBytes: 10,
+        createdAt: '2026-12-09T10:00:00.000Z',
+      };
+      return json({ data: image }, 201);
+    }
+    if (url.includes('/site/images')) return json({ data: [], meta: { page: 1, pageSize: 100, total: 0 } });
     throw new TypeError('offline');
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -116,6 +128,56 @@ describe('Website editor', () => {
     await waitFor(() => expect(puts(fetchMock)).toHaveLength(1));
     const body = JSON.parse(String(puts(fetchMock)[0]![1]?.body)) as SiteContent;
     expect(body.achievers.items).toEqual([{ name: 'A Student', achievement: 'NEET 650', detail: '' }]);
+  });
+
+  it('shows the Faculty page with a teacher whose photo was uploaded', async () => {
+    const fetchMock = stub(session(true));
+    renderWebsite();
+    await screen.findByRole('button', { name: /Save and publish/ });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Faculty page' }));
+    fireEvent.click(screen.getByLabelText('Show this page on the website'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add teacher' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'R. Kumar' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Physics' } });
+    const photo = new File(['png'], 'kumar.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Upload a picture for Photo (optional)'), { target: { files: [photo] } });
+    await waitFor(() => expect(screen.getByDisplayValue('http://localhost:4000/api/v1/site/images/img-1')).toBeInTheDocument());
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Save and publish/ })[0]!);
+    await waitFor(() => expect(puts(fetchMock)).toHaveLength(1));
+    const body = JSON.parse(String(puts(fetchMock)[0]![1]?.body)) as SiteContent;
+    expect(body.faculty.visible).toBe(true);
+    expect(body.faculty.items).toEqual([
+      { name: 'R. Kumar', subject: 'Physics', qualification: '', experience: '', photoUrl: 'http://localhost:4000/api/v1/site/images/img-1', bio: '' },
+    ]);
+  });
+
+  it('refuses a file that is not a picture without uploading it', async () => {
+    const fetchMock = stub(session(true));
+    renderWebsite();
+    await screen.findByRole('button', { name: /Save and publish/ });
+    fireEvent.click(screen.getByRole('tab', { name: 'About page' }));
+    const page = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
+    fireEvent.change(screen.getByLabelText('Upload a picture for Picture beside the story (optional)'), { target: { files: [page] } });
+    expect(await screen.findByText('logo.svg: choose a picture (PNG, JPEG, WebP or GIF).')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/site/images') && init?.method === 'POST')).toBe(false);
+  });
+
+  it('saves the search-engine title and the website address', async () => {
+    const fetchMock = stub(session(true));
+    renderWebsite();
+    await screen.findByRole('button', { name: /Save and publish/ });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Search engines' }));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'NEET coaching in Thanjavur' } });
+    fireEvent.change(screen.getByLabelText('Website address'), { target: { value: 'https://www.example.org/' } });
+    expect(screen.getByRole('figure', { name: 'Search result preview' })).toHaveTextContent('NEET coaching in Thanjavur');
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Save and publish/ })[0]!);
+    await waitFor(() => expect(puts(fetchMock)).toHaveLength(1));
+    const body = JSON.parse(String(puts(fetchMock)[0]![1]?.body)) as SiteContent;
+    expect(body.seo).toMatchObject({ title: 'NEET coaching in Thanjavur', siteUrl: 'https://www.example.org' });
   });
 
   it('is not offered to an academy administrator', async () => {

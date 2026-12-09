@@ -10,6 +10,7 @@ import { GoToLogin } from './pages/session/GoToLogin';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/session/PasswordPages';
 import { MaterialsPage } from './pages/library';
 import { NotificationsPage } from './pages/notifications/NotificationsPage';
+import { PracticePage } from './pages/practice';
 import { TimetablePage } from './pages/timetable';
 import { RequireSession } from './session/RequireSession';
 import { SessionProvider } from './session/SessionProvider';
@@ -31,6 +32,7 @@ export function App() {
             <Route path="assessments" element={<AssessmentsPage />} />
             <Route path="assessments/attempt/:id" element={<AttemptPage />} />
             <Route path="results" element={<ResultsPage />} />
+            <Route path="practice" element={<PracticePage />} />
             <Route path="assignments" element={<AssignmentsPage />} />
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="calendar" element={<CalendarPage />} />

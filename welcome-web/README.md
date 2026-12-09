@@ -42,6 +42,12 @@ server, set both to `http://localhost:5172` for the API.
 | `VITE_STUDENT_URL` | `http://localhost:5174` | Student portal address |
 | `VITE_GUARDIAN_URL` | `http://localhost:5175` | Guardian portal address |
 | `VITE_ADMIN_URL` | `http://localhost:5173` | Administration portal address (staff login link) |
+| `VITE_WELCOME_URL` | `http://localhost:5170` | This website's own public address: the share image in `index.html`, and `/robots.txt` and `/sitemap.xml`, which nginx serves with it filled in |
+
+Pages: `/` (home), `/about`, `/faculty`, `/gallery` (each switched on or off under **Website**),
+`/admission` and `/login`. The page title, description, link-preview tags and the academy's
+structured data are set from the saved search-engine details (`seo` in the content; see
+`src/lib/seo.ts`).
 
 ## Before going live
 

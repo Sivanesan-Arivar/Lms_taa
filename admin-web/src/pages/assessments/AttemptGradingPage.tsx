@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { ApiError, apiGet, apiSend } from '../../api/client';
+import { ApiError, apiGet, apiSend, apiUrl } from '../../api/client';
 import { useMarkNext } from '../../api/marking';
 import { BackLink } from '../../components/BackLink';
 import { primaryButton, smallButton } from '../../components/styles';
@@ -99,9 +99,19 @@ export function AttemptGradingPage() {
         {shown.map((question) => (
           <li key={question.id} className="rounded-2xl border border-line bg-white p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <p className="min-w-0 flex-1 whitespace-pre-line text-sm font-medium text-ink">
-                <span className="text-muted">{attempt.questions.indexOf(question) + 1}.</span> {question.text}
-              </p>
+              <div className="min-w-0 flex-1">
+                <p className="whitespace-pre-line text-sm font-medium text-ink">
+                  <span className="text-muted">{attempt.questions.indexOf(question) + 1}.</span> {question.text}
+                </p>
+                {question.image && (
+                  <img
+                    src={apiUrl(question.image)}
+                    alt="Picture for this question"
+                    loading="lazy"
+                    className="mt-2 max-h-56 max-w-full rounded-lg border border-line bg-white object-contain"
+                  />
+                )}
+              </div>
               {question.type === 'SHORT_TEXT' && attempt.status !== 'IN_PROGRESS' ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => setMarks({ ...marks, [question.id]: String(question.points) })} className={smallButton}>

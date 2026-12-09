@@ -90,13 +90,15 @@ export function sendStoredFile(
   res: Response,
   absolutePath: string,
   file: { mimeType: string; name: string },
+  /** Public files (website pictures) may be cached and embedded by anyone; everything else is private. */
+  { isPublic = false }: { isPublic?: boolean } = {},
 ): Promise<void> {
   const disposition = INLINE_TYPES.test(file.mimeType) ? 'inline' : 'attachment';
   // The portals are other origins of the same site and embed these files.
-  res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+  res.setHeader('Cross-Origin-Resource-Policy', isPublic ? 'cross-origin' : 'same-site');
   // Only inert types are ever stored, and the type is fixed here with nosniff set globally.
   res.removeHeader('Content-Security-Policy');
-  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.setHeader('Cache-Control', isPublic ? 'public, max-age=31536000, immutable' : 'private, max-age=300');
   res.setHeader('Content-Type', file.mimeType);
   res.setHeader('Content-Disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
   return new Promise<void>((resolve, reject) => {

@@ -49,7 +49,13 @@ export const toQuestion = (row: QuestionRow, points = row.points): Question => (
   numericAnswer: row.type === 'NUMERIC' ? row.numericAnswer : null,
   tolerance: row.tolerance,
   locked: row.assessments.length > 0,
+  practice: row.practice,
+  image: questionImagePath(row),
 });
+
+/** Where a question's picture is served, with a version taken from the stored name. Null: no picture. */
+export const questionImagePath = (row: { id: string; imageStoredName: string | null }) =>
+  row.imageStoredName ? `/questions/${row.id}/image?v=${row.imageStoredName.slice(0, 8)}` : null;
 
 /** The marking fields of a question as stored, from what staff sent. */
 export const markingData = (input: QuestionInput, fallbackPoints = 1) => ({
@@ -58,6 +64,7 @@ export const markingData = (input: QuestionInput, fallbackPoints = 1) => ({
   topic: input.topic ?? '',
   numericAnswer: input.type === 'NUMERIC' ? (input.numericAnswer ?? null) : null,
   tolerance: input.type === 'NUMERIC' ? (input.tolerance ?? 0) : 0,
+  practice: input.practice ?? false,
 });
 
 export async function loadQuestion(db: TenantClient, id: string) {

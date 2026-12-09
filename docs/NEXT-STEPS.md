@@ -10,13 +10,14 @@ _Last updated: 9 December 2026._
 
 ## 1. Where it stands
 
-Built and working on a local machine (Docker), with every test passing (API: 25 unit and 151
-integration tests; admin 54, student 39, parent 26, website 15) and a 33-step end-to-end check
+Built and working on a local machine (Docker), with every test passing (API: 25 unit and 166
+integration tests; admin 60, student 47, parent 29, website 32) and a 33-step end-to-end check
 of sign-in, permissions and the main flows.
 
 | Part | State |
 |---|---|
 | Public website, editable from the Website editor | Done |
+| Website: **About, Faculty and Gallery pages**, **picture uploads**, search-engine details (titles, descriptions, link previews, sitemap, robots.txt) | Done |
 | Login page: **Student Login and Parent Login only**; staff use the staff portal's own address | Done |
 | Admission form on the website, **edited by the academy administrator** (wording, courses, own questions) | Done |
 | Admissions CRM: stages, search, follow-ups, notes, answers to the form's questions, admit | Done |
@@ -26,6 +27,7 @@ of sign-in, permissions and the main flows.
 | Parent portal: child's attendance, results, coursework, calendar, admission status, Connect inbox | Done |
 | Admin portal: users, classes **with assigned teachers**, courses, question bank, exams, Marking, attendance, reports, audit log | Done |
 | NEET/JEE mock tests: negative marking, numerical answers, ranks, percentiles, topic analysis | Done |
+| **Pictures in questions**, **practice mode** with instant answers, **weak-topic revision list** (student, parent and staff) | Done |
 | Teacher invitations, Excel import/export, timetable with live class links, homework images | Done |
 | Study material library: notes and previous-year papers per subject, for everyone or one class | Done |
 | Doubts: students ask under a lesson; teachers filter by class, course and wait time and answer | Done |
@@ -91,9 +93,12 @@ Ordered by value to a NEET/JEE coaching academy.
 
 ### 3.3 Exams built for NEET and JEE
 
-- **Images in questions** for diagrams and equations.
-- **Practice mode**: unlimited topic-wise practice from the question bank, with instant answers.
-- **Weak-topic revision list** built from each student's mock-test topic analysis.
+Pictures in questions, practice mode and the weak-topic list are done. Still possible:
+
+- **Equations typed as maths** (LaTeX) in question text, beside pictures.
+- **Weak topics for staff in the portal**: the API already serves `/students/:id/weak-topics`;
+  a screen for it in the admin portal is not built yet.
+- **Practice by previous test**: re-sit a closed mock test untimed.
 
 ### 3.4 Teaching
 
@@ -109,9 +114,12 @@ Ordered by value to a NEET/JEE coaching academy.
 
 ### 3.6 Website
 
-- **Image upload** in the Website editor (logo, achiever photos, gallery), instead of addresses.
-- **More pages** (About us, Faculty, Gallery) managed the same way.
-- **Search-engine details** (page descriptions, sharing previews, sitemap).
+Picture uploads, About, Faculty and Gallery pages and search-engine details are done. Still possible:
+
+- **Photos for achievers and testimonials** (the picture field exists; those sections do not use it yet).
+- **Register the site with Google Search Console** once the domain is live, and submit `/sitemap.xml`.
+- **Server-side rendering** if search ranking matters a lot: today crawlers that do not run
+  scripts see only the defaults in `index.html` (Google runs scripts and sees everything).
 
 ### 3.7 Security and operations
 
@@ -133,7 +141,7 @@ Ordered by value to a NEET/JEE coaching academy.
 | Teachers see every class's doubts, students and Connect history of the academy | Fine for a small staff; not for many teachers | 3.4 teachers limited to their classes |
 | Connect is in-app (and optional email) only; the bell refreshes every minute | No SMS/WhatsApp; not instant | 3.2 |
 | A parent with several children in one message gets one copy, labelled with the first child | Slightly vague label | Show every child it concerns |
-| Website images are addresses, not uploads | Staff must host images elsewhere | 3.6 image upload |
+| The sitemap always lists /faculty and /gallery | A switched-off page answers "not available" and tells search engines not to index it | Fine as is |
 | One academy takes online applications | Fine for TAA; more branches need a choice on the form | Add a branch choice when needed |
 | Demo data on this computer | Test applicants, demo users, test courses, "Flow check" messages | Not copied to production (step 2.7) |
 

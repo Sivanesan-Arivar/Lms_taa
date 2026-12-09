@@ -130,6 +130,8 @@ services:
         VITE_ADMIN_URL: https://admin.${LMS_DOMAIN}
         VITE_STUDENT_URL: https://student.${LMS_DOMAIN}
         VITE_GUARDIAN_URL: https://guardian.${LMS_DOMAIN}
+        # The site's own address, for the sitemap, robots.txt and link previews.
+        VITE_WELCOME_URL: https://${LMS_DOMAIN}
     image: lms/welcome-web:${IMAGE_TAG:-latest}
     restart: unless-stopped
     networks:

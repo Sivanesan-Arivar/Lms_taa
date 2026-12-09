@@ -27,8 +27,11 @@ const corners: Record<Theme['corners'], { card: string; control: string }> = {
   square: { card: '0', control: '0' },
 };
 
-/** Puts the saved design on the page. Every value was validated as a colour or a known choice. */
-export function applyTheme(theme: Theme, brandName: string): void {
+/**
+ * Puts the saved design on the page. Every value was validated as a colour or a known choice.
+ * The page title is set with the other search details (lib/seo.ts).
+ */
+export function applyTheme(theme: Theme): void {
   const style = document.documentElement.style;
   style.setProperty('--color-primary', theme.primary);
   style.setProperty('--color-primary-strong', shade(theme.primary, -0.25));
@@ -44,5 +47,4 @@ export function applyTheme(theme: Theme, brandName: string): void {
   style.setProperty('--radius-2xl', corners[theme.corners].card);
   style.setProperty('--radius-xl', corners[theme.corners].card);
   style.setProperty('--radius-lg', corners[theme.corners].control);
-  document.title = `${brandName} · Online Classroom`;
 }

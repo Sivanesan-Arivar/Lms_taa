@@ -1,5 +1,6 @@
 // One question of an attempt: its answer, saving as the student works, and the marks once revealed.
 import { useEffect, useRef, useState } from 'react';
+import { QuestionImage } from '../../components/QuestionImage';
 import type { AttemptQuestion } from '../../contracts';
 import { errorText } from '../../lib/errors';
 import { ChoiceAnswer, NumericAnswer, TextAnswer } from './AnswerInputs';
@@ -73,6 +74,7 @@ export function QuestionCard(props: QuestionCardProps) {
           {marking(question)}
         </span>
       </div>
+      <QuestionImage image={question.image} />
 
       {question.type === 'NUMERIC' ? (
         <NumericAnswer question={question} number={number} open={open} revealed={revealed} text={text} onText={setText} />

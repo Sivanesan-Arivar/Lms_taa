@@ -26,8 +26,8 @@ const attemptFor = (id: string, name: string): Attempt => ({
   score: null,
   maxScore: 8,
   questions: [
-    { id: 'q1', type: 'SINGLE_CHOICE', text: 'SI unit of force?', options: [{ id: 'o1', text: 'Newton' }], points: 4, negativePoints: 1, subject: 'Physics', topic: '', response: { selected: ['o1'] }, correct: ['o1'], awarded: 4 },
-    { id: 'q2', type: 'SHORT_TEXT', text: 'Explain inertia.', options: [], points: 4, negativePoints: 0, subject: 'Physics', topic: '', response: { text: 'Objects resist change.' }, correct: [], awarded: null },
+    { id: 'q1', type: 'SINGLE_CHOICE', text: 'SI unit of force?', options: [{ id: 'o1', text: 'Newton' }], points: 4, negativePoints: 1, subject: 'Physics', topic: '', image: null, response: { selected: ['o1'] }, correct: ['o1'], awarded: 4 },
+    { id: 'q2', type: 'SHORT_TEXT', text: 'Explain inertia.', options: [], points: 4, negativePoints: 0, subject: 'Physics', topic: '', image: null, response: { text: 'Objects resist change.' }, correct: [], awarded: null },
   ],
 });
 

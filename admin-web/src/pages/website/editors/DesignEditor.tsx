@@ -1,6 +1,7 @@
 // Design tab: academy name and logo, colours with previews, font and corners.
 import { SITE_CORNERS, SITE_FONTS } from '../../../contracts';
 import { Choice, Colour, Panel, Text } from '../fields';
+import { ImageField } from '../ImageField';
 import { grid } from '../styles';
 import type { TabProps } from '../tabs';
 
@@ -13,11 +14,12 @@ export function DesignEditor({ draft, change }: TabProps) {
           <Text label="Academy name" value={brand.name} onChange={(name) => change('brand', { name })} />
           <Text label="Short name" value={brand.shortName} onChange={(shortName) => change('brand', { shortName })} />
           <Text label="Tagline" value={brand.tagline} onChange={(tagline) => change('brand', { tagline })} />
-          <Text
-            label="Logo address"
+          <ImageField
+            label="Logo"
             value={brand.logoUrl}
             onChange={(logoUrl) => change('brand', { logoUrl })}
-            hint='"/taa-logo.png" is the logo that comes with the website. Or the https:// address of an image.'
+            required
+            hint='"/taa-logo.png" is the logo that comes with the website. Upload another, or paste the https:// address of an image.'
           />
         </div>
       </Panel>

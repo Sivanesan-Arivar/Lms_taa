@@ -3,15 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Starting values for crawlers and link previews that do not run scripts. Once the page
+      loads, src/lib/seo.ts replaces them with the details saved in the administration portal.
+      The image address starts with the website's public address, filled in at build time
+      (see vite.config.ts).
+    -->
+    <title>Thamarai Achievers Academy · NEET and JEE coaching in Thanjavur</title>
     <meta
       name="description"
-      content="Thamarai Achievers Academy online classroom: lessons, tests, assignments, attendance and results for students, parents and staff."
+      content="NEET, JEE and Foundation coaching in Thanjavur, with an online classroom for recorded lessons, mock tests, assignments and results. Admissions open."
     />
+    <meta
+      name="keywords"
+      content="NEET coaching Thanjavur, JEE coaching Thanjavur, IIT NEET foundation, NEET repeaters course, Thamarai Achievers Academy"
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#27348b" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Thamarai Achievers Academy" />
+    <meta property="og:title" content="Thamarai Achievers Academy · NEET and JEE coaching in Thanjavur" />
+    <meta
+      property="og:description"
+      content="NEET, JEE and Foundation coaching in Thanjavur, with an online classroom for recorded lessons, mock tests, assignments and results. Admissions open."
+    />
+    <meta property="og:image" content="%SITE_ORIGIN%/taa-logo.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Thamarai Achievers Academy · NEET and JEE coaching in Thanjavur" />
+    <meta name="twitter:image" content="%SITE_ORIGIN%/taa-logo.png" />
     <!-- One icon everywhere; ?v= makes browsers drop any older cached icon. -->
     <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
-    <title>Thamarai Achievers Academy · Online Classroom</title>
   </head>
   <body>
     <div id="root"></div>

@@ -14,6 +14,7 @@ import {
   topicName,
   type QuestionResult,
 } from './scoring.js';
+import { questionImagePath } from './questions.service.js';
 import { asIds, asOptions, asResponse, json } from './stored-values.js';
 
 /** Allowance for network delay when an answer or a hand-in arrives right at the deadline. */
@@ -48,6 +49,7 @@ export function resultsOf(row: AttemptRow): QuestionResult[] {
       link.points,
     );
     return {
+      subjectId: link.question.subjectId,
       section: sectionName(link.question.subject?.name),
       topic: topicName(link.question.topic),
       outcome,
@@ -93,6 +95,7 @@ function toAttempt(row: AttemptRow, reveal: boolean, analysis: AttemptAnalysis |
       negativePoints: link.negativePoints,
       subject: link.question.subject?.name ?? null,
       topic: link.question.topic,
+      image: questionImagePath(link.question),
       response: answer ? asResponse(answer.response) : null,
       ...(reveal
         ? {

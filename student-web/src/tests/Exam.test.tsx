@@ -39,6 +39,7 @@ function attempt(overrides: Partial<Attempt> = {}): Attempt {
         negativePoints: 0,
         subject: null,
         topic: '',
+        image: null,
         response: null,
       },
     ],
@@ -138,8 +139,8 @@ describe('sitting an assessment', () => {
     const neet = attempt({
       maxScore: 8,
       questions: [
-        { id: 'q1', type: 'SINGLE_CHOICE', text: 'SI unit of force?', options: [{ id: 'o1', text: 'Joule' }, { id: 'o2', text: 'Newton' }], points: 4, negativePoints: 1, subject: 'Physics', topic: 'Laws of motion', response: null },
-        { id: 'q2', type: 'NUMERIC', text: 'g in m/s²?', options: [], points: 4, negativePoints: 1, subject: 'Physics', topic: 'Gravitation', response: null },
+        { id: 'q1', type: 'SINGLE_CHOICE', text: 'SI unit of force?', options: [{ id: 'o1', text: 'Joule' }, { id: 'o2', text: 'Newton' }], points: 4, negativePoints: 1, subject: 'Physics', topic: 'Laws of motion', image: null, response: null },
+        { id: 'q2', type: 'NUMERIC', text: 'g in m/s²?', options: [], points: 4, negativePoints: 1, subject: 'Physics', topic: 'Gravitation', image: null, response: null },
       ],
     });
     const fetchMock = stub(neet, neet);
@@ -161,6 +162,31 @@ describe('sitting an assessment', () => {
 
     fireEvent.change(screen.getByLabelText('Your answer to question 2'), { target: { value: '9.8' } });
     await waitFor(() => expect(bodies()).toContainEqual({ questionId: 'q2', text: '9.8' }), { timeout: 2000 });
+  });
+
+  it('shows a question picture while answering', async () => {
+    const base = attempt();
+    const withPicture = attempt({ questions: [{ ...base.questions[0]!, image: '/questions/q1/image?v=abc' }] });
+    stub(withPicture, withPicture);
+    renderAttempt();
+
+    const picture = await screen.findByRole('img', { name: 'Picture for this question' });
+    expect(picture.getAttribute('src')).toMatch(/\/api\/v1\/questions\/q1\/image\?v=abc$/);
+  });
+
+  it('shows the picture in a marked attempt too', async () => {
+    const base = attempt();
+    const graded = attempt({
+      status: 'GRADED',
+      score: 2,
+      submittedAt: new Date().toISOString(),
+      questions: [{ ...base.questions[0]!, image: '/questions/q1/image?v=abc', response: { selected: ['o2'] }, correct: ['o2'], awarded: 2 }],
+    });
+    stub(graded, graded);
+    renderAttempt();
+
+    expect(await screen.findByText('Your mark')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Picture for this question' })).toBeInTheDocument();
   });
 
   it('shows rank, percentile, subjects and topics once marked', async () => {

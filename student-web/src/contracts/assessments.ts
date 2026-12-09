@@ -40,6 +40,8 @@ export const questionInputSchema = z.object({
   options: z.array(z.string().trim().min(1).max(500)).max(8).optional(),
   /** Positions (from 0) of the correct choices. For TRUE_FALSE: 0 is True, 1 is False. */
   correct: z.array(z.number().int().min(0).max(7)).max(8).optional(),
+  /** Students may practise it at any time and see the answer straight away. */
+  practice: z.boolean().optional(),
 });
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
@@ -59,6 +61,9 @@ export const questionSchema = z.object({
   tolerance: z.number(),
   /** True while a published assessment uses the question; it cannot be changed then. */
   locked: z.boolean(),
+  practice: z.boolean(),
+  /** API path of the question's picture (with a version, so a new picture is never cached as the old). Null: none. */
+  image: z.string().nullable(),
 });
 export type Question = z.infer<typeof questionSchema>;
 export const questionResponseSchema = dataEnvelope(questionSchema);
@@ -135,6 +140,8 @@ export const attemptQuestionSchema = z.object({
   /** The section (subject) the question belongs to. */
   subject: z.string().nullable(),
   topic: z.string(),
+  /** API path of the question's picture, or null. */
+  image: z.string().nullable(),
   response: response.nullable(),
   correct: z.array(z.string()).optional(),
   numericAnswer: z.number().nullable().optional(),
@@ -253,3 +260,90 @@ export const assessmentResultsSchema = z.object({
 export type AssessmentResults = z.infer<typeof assessmentResultsSchema>;
 export const assessmentResultsResponseSchema = dataEnvelope(assessmentResultsSchema);
 
+
+
+// ---- Practice mode and weak topics (students) ----
+
+/** Pictures a question may carry: a diagram, a graph, a photo of a page. */
+export const QUESTION_IMAGE_TYPES: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+/** Practice questions available to a student, by subject and topic. */
+export const practiceCatalogSchema = z.object({
+  subjects: z.array(
+    z.object({
+      /** Null for questions without a subject ("General"). */
+      id: z.string().nullable(),
+      name: z.string(),
+      questionCount: z.number().int(),
+      topics: z.array(z.object({ name: z.string(), questionCount: z.number().int() })),
+    }),
+  ),
+});
+export type PracticeCatalog = z.infer<typeof practiceCatalogSchema>;
+export const practiceCatalogResponseSchema = dataEnvelope(practiceCatalogSchema);
+
+export const PRACTICE_SIZES = [5, 10, 20, 30] as const;
+export const practiceSessionRequestSchema = z.object({
+  /** Null: questions without a subject. Absent: every subject. */
+  subjectId: z.uuid().nullable().optional(),
+  /** Only this topic within the subject. */
+  topic: z.string().trim().max(80).optional(),
+  count: z.number().int().min(1).max(50).default(10),
+});
+export type PracticeSessionRequest = z.input<typeof practiceSessionRequestSchema>;
+
+export const practiceQuestionSchema = z.object({
+  id: z.string(),
+  type: z.enum(QUESTION_TYPES),
+  text: z.string(),
+  options: z.array(option),
+  subject: z.string().nullable(),
+  topic: z.string(),
+  image: z.string().nullable(),
+});
+export type PracticeQuestion = z.infer<typeof practiceQuestionSchema>;
+export const practiceSessionResponseSchema = dataEnvelope(z.object({ questions: z.array(practiceQuestionSchema) }));
+
+export const practiceAnswerRequestSchema = z.object({
+  questionId: z.uuid(),
+  selected: z.array(z.string().max(40)).max(8).optional(),
+  text: z.string().max(40).optional(),
+});
+export type PracticeAnswerRequest = z.infer<typeof practiceAnswerRequestSchema>;
+
+export const practiceAnswerResultSchema = z.object({
+  correct: z.boolean(),
+  /** Ids of the correct choices (empty for NUMERIC). */
+  correctOptionIds: z.array(z.string()),
+  numericAnswer: z.number().nullable(),
+  tolerance: z.number(),
+});
+export type PracticeAnswerResult = z.infer<typeof practiceAnswerResultSchema>;
+export const practiceAnswerResponseSchema = dataEnvelope(practiceAnswerResultSchema);
+
+/** Below this share of right answers a topic counts as weak. */
+export const WEAK_TOPIC_ACCURACY = 60;
+
+/** One topic in a student's revision list, from their marked tests and their practice. */
+export const weakTopicSchema = z.object({
+  subjectId: z.string().nullable(),
+  subject: z.string(),
+  topic: z.string(),
+  /** Questions answered or left blank in marked tests, plus practice answers. */
+  answered: z.number().int(),
+  correct: z.number().int(),
+  /** Share right, 0 to 100. */
+  accuracy: z.number(),
+  fromTests: z.number().int(),
+  fromPractice: z.number().int(),
+  /** Practice questions the academy has on this topic. */
+  practiceQuestions: z.number().int(),
+  weak: z.boolean(),
+});
+export type WeakTopic = z.infer<typeof weakTopicSchema>;
+export const weakTopicListResponseSchema = dataEnvelope(z.array(weakTopicSchema));

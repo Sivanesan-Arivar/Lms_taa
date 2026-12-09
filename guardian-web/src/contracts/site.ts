@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dataEnvelope } from './envelope.js';
+import { dataEnvelope, listEnvelope } from './envelope.js';
 
 /*
  * Everything the public welcome website shows and how it looks. One record, edited in the
@@ -29,6 +29,9 @@ export const imageUrlSchema = z
   .trim()
   .max(500)
   .regex(/^(https:\/\/|http:\/\/|\/(?!\/))/i, 'Start with https:// or /');
+
+/** An image address that may be left empty. */
+export const optionalImageUrlSchema = z.union([z.literal(''), imageUrlSchema]);
 
 export const SITE_SECTION_KEYS = [
   'stats',
@@ -62,6 +65,52 @@ export const SITE_CORNERS = ['round', 'soft', 'square'] as const;
 
 const MAX_ITEMS = 24;
 const heading = { eyebrow: text(60), title: requiredText(120), subtitle: text(300) };
+/** A page of its own (About, Faculty, Gallery): shown in the menu when visible. */
+const page = { visible: z.boolean(), navLabel: requiredText(30), ...heading };
+
+export const aboutPageSchema = z.object({
+  ...page,
+  imageUrl: optionalImageUrlSchema,
+  /** The story, one paragraph per entry. */
+  paragraphs: z.array(requiredText(1500)).max(12),
+  highlights: z.array(z.object({ value: requiredText(16), label: requiredText(80) })).max(6),
+  mission: text(400),
+  vision: text(400),
+});
+
+export const facultyPageSchema = z.object({
+  ...page,
+  items: z
+    .array(
+      z.object({
+        name: requiredText(80),
+        subject: text(60),
+        qualification: text(120),
+        experience: text(60),
+        photoUrl: optionalImageUrlSchema,
+        bio: text(500),
+      }),
+    )
+    .max(60),
+});
+
+export const galleryPageSchema = z.object({
+  ...page,
+  items: z.array(z.object({ imageUrl: imageUrlSchema, caption: text(160), album: text(40) })).max(120),
+});
+
+/** What search engines and link previews (WhatsApp, Facebook) show. */
+export const seoSchema = z.object({
+  title: requiredText(70),
+  description: text(300),
+  keywords: text(300),
+  shareImageUrl: optionalImageUrlSchema,
+  /** The site's public address, such as https://www.example.org, for links that search engines index. */
+  siteUrl: z.union([z.literal(''), z.string().trim().max(200).regex(/^https?:\/\/[^\s/]+$/i,'Use an address such as https://www.example.org')]),
+  /** Where the academy is, for "near me" searches. */
+  city: text(60),
+  region: text(60),
+});
 
 export const siteContentSchema = z.object({
   brand: z.object({
@@ -190,6 +239,12 @@ export const siteContentSchema = z.object({
     links: z.array(z.object({ label: requiredText(40), url: linkUrlSchema })).max(12),
     copyright: text(160),
   }),
+
+  // Added later: content saved before these existed loads with the defaults.
+  about: aboutPageSchema.default(() => defaultSiteContent.about),
+  faculty: facultyPageSchema.default(() => defaultSiteContent.faculty),
+  gallery: galleryPageSchema.default(() => defaultSiteContent.gallery),
+  seo: seoSchema.default(() => defaultSiteContent.seo),
 });
 export type SiteContent = z.infer<typeof siteContentSchema>;
 
@@ -348,9 +403,75 @@ export const defaultSiteContent: SiteContent = {
     /** No longer shown: staff sign in on the staff portal's own address. Kept so saved content still loads. */
     showStaffLink: false,
   },
+  about: {
+    visible: true,
+    navLabel: 'About',
+    eyebrow: 'About us',
+    title: 'About Thamarai Achievers Academy',
+    subtitle: 'Coaching for NEET, JEE and other competitive examinations in Thanjavur.',
+    imageUrl: '',
+    paragraphs: [
+      'Thamarai Achievers Academy in Thanjavur prepares students for NEET, JEE and other competitive examinations, alongside their school studies.',
+      'Classroom teaching is backed by an online classroom: recorded lessons, timed mock tests, assignments, attendance and results, so students and parents can follow progress between classes.',
+    ],
+    highlights: [],
+    mission: '',
+    vision: '',
+  },
+  faculty: {
+    visible: false,
+    navLabel: 'Faculty',
+    eyebrow: 'Faculty',
+    title: 'Meet our teachers',
+    subtitle: 'Experienced teachers for every subject.',
+    items: [],
+  },
+  gallery: {
+    visible: false,
+    navLabel: 'Gallery',
+    eyebrow: 'Gallery',
+    title: 'Life at the academy',
+    subtitle: 'Classrooms, events and celebrations.',
+    items: [],
+  },
+  seo: {
+    title: 'Thamarai Achievers Academy · NEET and JEE coaching in Thanjavur',
+    description:
+      'NEET, JEE and Foundation coaching in Thanjavur, with an online classroom for recorded lessons, mock tests, assignments and results. Admissions open.',
+    keywords: 'NEET coaching Thanjavur, JEE coaching Thanjavur, IIT NEET foundation, NEET repeaters course, Thamarai Achievers Academy',
+    shareImageUrl: '',
+    siteUrl: '',
+    city: 'Thanjavur',
+    region: 'Tamil Nadu',
+  },
   footer: {
     about: 'Thamarai Achievers Academy, Thanjavur. Coaching for NEET, JEE and other competitive examinations.',
     links: [{ label: 'Academy website', url: 'https://www.thamaraiachieversacademy.org' }],
     copyright: 'Thamarai Achievers Academy. All rights reserved.',
   },
 };
+
+// ---- Pictures uploaded for the website ----
+
+/** Picture types the website may use. No SVG: it can carry scripts. */
+export const SITE_IMAGE_TYPES: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+/** Largest website picture, in megabytes. */
+export const SITE_IMAGE_MAX_MB = 8;
+
+export const siteImageSchema = z.object({
+  id: z.string(),
+  /** Full public address, ready to paste into any picture field. */
+  url: z.string(),
+  name: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int(),
+  createdAt: z.string(),
+});
+export type SiteImage = z.infer<typeof siteImageSchema>;
+export const siteImageResponseSchema = dataEnvelope(siteImageSchema);
+export const siteImageListResponseSchema = listEnvelope(siteImageSchema);
