@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { AssessmentsPage, AttemptPage, ResultsPage } from './pages/assessments';
 import { CoursePage, CoursesPage } from './pages/courses';
@@ -8,8 +8,9 @@ import { ProfilePage } from './pages/ProfilePage';
 import { AssignmentsPage, AttendancePage, CalendarPage } from './pages/school-life';
 import { GoToLogin } from './pages/session/GoToLogin';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/session/PasswordPages';
-import { MaterialsPage } from './pages/MaterialsPage';
-import { TimetablePage } from './pages/TimetablePage';
+import { MaterialsPage } from './pages/library';
+import { NotificationsPage } from './pages/notifications/NotificationsPage';
+import { TimetablePage } from './pages/timetable';
 import { RequireSession } from './session/RequireSession';
 import { SessionProvider } from './session/SessionProvider';
 
@@ -35,6 +36,9 @@ export function App() {
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="timetable" element={<TimetablePage />} />
             <Route path="materials" element={<MaterialsPage />} />
+            <Route path="connect" element={<NotificationsPage />} />
+            {/* The old address of Connect. */}
+            <Route path="notifications" element={<Navigate to="/connect" replace />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route
               path="*"

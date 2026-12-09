@@ -137,20 +137,23 @@ export function authRouter({ prisma, env, logger, mailer }: AuthDeps): Router {
     const active = preferred ?? memberships[0] ?? null;
 
     /*
-     * The welcome website's login page signs a student, a guardian or a teacher in to their own portal.
+     * The welcome website's login page signs a student or a guardian in to their own portal.
      * The portal named in the request only chooses which of the user's own memberships to use
      * and which portal's cookie carries the session: the password was verified above, and an
      * account without that kind of membership is turned away rather than sent to a portal it
-     * cannot use. Teacher Login opens the administration portal for teachers and academy
-     * administrators; platform administrators sign in on the administration portal itself.
+     * cannot use. Staff (teachers, academy and platform administrators) never sign in from the
+     * public website: only on the administration portal's own sign-in page.
      */
     const fromWelcome = isFromWelcomeSite(req, env);
     if (fromWelcome) {
       if (!input.portal) {
-        throw new AppError(403, ERROR_CODES.FORBIDDEN, 'Choose Student Login, Parent Login or Teacher Login');
+        throw new AppError(403, ERROR_CODES.FORBIDDEN, 'Choose Student Login or Parent Login');
+      }
+      if (input.portal === 'admin') {
+        throw new AppError(403, ERROR_CODES.FORBIDDEN, 'Staff sign in on the staff portal, not on the website');
       }
       if (!preferred) {
-        const kind = { student: 'a student', guardian: 'a parent', admin: 'a teacher' }[input.portal];
+        const kind = { student: 'a student', guardian: 'a parent' }[input.portal];
         throw new AppError(
           403,
           ERROR_CODES.FORBIDDEN,

@@ -1,7 +1,8 @@
 // Admissions pipeline page: every application by stage, with search and paging.
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink, Search } from 'lucide-react';
+import { ExternalLink, FileCog, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { apiGet } from '../../api/client';
 import { listEverything } from '../../api/resources';
 import { ExportButton } from '../../components/ExportButton';
@@ -66,6 +67,9 @@ export function AdmissionsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link to="/admissions/form" className={smallButton}>
+            <FileCog size={14} aria-hidden="true" /> Application form
+          </Link>
           <ExportButton
             fileName="admissions"
             load={async () => [

@@ -19,7 +19,7 @@ export function useCanWrite() {
   return activeMembership(useSession())?.role === 'ACADEMY_ADMIN';
 }
 
-export function useMemberOptions(role: 'STUDENT' | 'GUARDIAN', enabled = true) {
+export function useMemberOptions(role: 'STUDENT' | 'GUARDIAN' | 'TEACHER', enabled = true) {
   const { data } = useQuery({
     queryKey: ['members', role],
     queryFn: ({ signal }) => listAll(`/members?role=${role}`, memberSchema, signal),

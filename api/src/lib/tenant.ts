@@ -36,6 +36,10 @@ const TENANT_MODELS = new Set([
   'SubmissionImage',
   'StudyMaterial',
   'Doubt',
+  'ClassTeacher',
+  'AdmissionForm',
+  'Notification',
+  'NotificationRecipient',
 ]);
 
 const WHERE_OPERATIONS = new Set([

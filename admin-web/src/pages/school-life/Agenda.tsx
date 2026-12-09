@@ -1,13 +1,6 @@
 // "Coming up" list: dated calendar items grouped by day.
-import { CalendarDays, ClipboardList, FileCheck2 } from 'lucide-react';
 import type { CalendarItem } from '../../contracts';
-
-const kindLabel: Record<CalendarItem['kind'], string> = {
-  EVENT: 'Event',
-  ASSIGNMENT: 'Assignment due',
-  ASSESSMENT: 'Assessment opens',
-};
-const kindIcon = { EVENT: CalendarDays, ASSIGNMENT: ClipboardList, ASSESSMENT: FileCheck2 };
+import { kindStyle, timeText } from './calendarKinds';
 
 /** Dated items grouped by day, oldest first. */
 export function Agenda({ items }: { items: CalendarItem[] }) {
@@ -23,18 +16,18 @@ export function Agenda({ items }: { items: CalendarItem[] }) {
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{day}</h3>
           <ul className="mt-2 space-y-2">
             {entries.map((item) => {
-              const Icon = kindIcon[item.kind];
+              const style = kindStyle[item.kind];
+              const Icon = style.icon;
               return (
                 <li key={`${item.kind}-${item.id}`} className="flex items-start gap-3 rounded-xl bg-canvas p-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                  <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${style.tile}`}>
                     <Icon size={16} aria-hidden="true" />
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-ink">{item.title}</span>
                     <span className="block text-xs text-muted">
-                      {kindLabel[item.kind]} ·{' '}
-                      {new Date(item.startsAt).toLocaleTimeString(undefined, { timeStyle: 'short' })}
-                      {item.detail && item.detail !== kindLabel[item.kind] && ` · ${item.detail}`}
+                      {style.label} · {timeText(item.startsAt)}
+                      {item.detail && item.detail !== style.label && ` · ${item.detail}`}
                     </span>
                   </span>
                 </li>

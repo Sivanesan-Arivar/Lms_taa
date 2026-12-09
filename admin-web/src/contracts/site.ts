@@ -343,9 +343,10 @@ export const defaultSiteContent: SiteContent = {
     guardianDetail: "Follow your child's attendance and progress.",
     teacherLabel: 'Teacher Login',
     teacherDetail: 'Classes, tests, marking and attendance.',
-    helpText: 'Students get their login when they are admitted, parents when they apply, and teachers by email from the academy.',
+    helpText: 'Students get their login when they are admitted, and parents when they apply for admission.',
     applyLabel: 'New student? Apply for admission',
-    showStaffLink: true,
+    /** No longer shown: staff sign in on the staff portal's own address. Kept so saved content still loads. */
+    showStaffLink: false,
   },
   footer: {
     about: 'Thamarai Achievers Academy, Thanjavur. Coaching for NEET, JEE and other competitive examinations.',

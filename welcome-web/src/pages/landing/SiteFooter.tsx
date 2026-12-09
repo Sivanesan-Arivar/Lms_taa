@@ -1,5 +1,4 @@
 // The site footer: about text, page links, login links and contact details.
-import { staffLoginUrl } from '../../config/portals';
 import type { SiteContent } from '../../contracts';
 import { telHref } from '../../lib/phone';
 import type { Section } from './HeaderParts';
@@ -41,13 +40,6 @@ export function SiteFooter({ content, shown }: { content: SiteContent; shown: Se
                 {login.guardianLabel}
               </a>
             </li>
-            {login.showStaffLink && (
-              <li>
-                <a href={staffLoginUrl} className="hover:text-white">
-                  Staff login
-                </a>
-              </li>
-            )}
             {footer.links
               .filter((link) => link.url !== '')
               .map((link) => (

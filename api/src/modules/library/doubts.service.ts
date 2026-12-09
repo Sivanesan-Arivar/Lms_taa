@@ -6,7 +6,7 @@ import { iso } from '../shared/format.js';
 
 export const doubtInclude = {
   lesson: { include: { course: true } },
-  student: { include: { user: true } },
+  student: { include: { user: true, classes: { include: { classGroup: true }, orderBy: { createdAt: 'asc' } } } },
 } satisfies Prisma.DoubtInclude;
 export type DoubtRow = Prisma.DoubtGetPayload<{ include: typeof doubtInclude }>;
 
@@ -34,7 +34,12 @@ export const toDoubt = (row: DoubtRow, names: Map<string, string>): Doubt => ({
   question: row.question,
   ...answerOf(row, names),
   askedAt: row.createdAt.toISOString(),
-  student: { membershipId: row.student.id, fullName: row.student.user.fullName },
+  student: {
+    membershipId: row.student.id,
+    fullName: row.student.user.fullName,
+    email: row.student.user.email,
+    classes: row.student.classes.map((link) => ({ id: link.classGroup.id, name: link.classGroup.name })),
+  },
   course: { id: row.lesson.course.id, title: row.lesson.course.title },
   lesson: { id: row.lesson.id, title: row.lesson.title },
 });

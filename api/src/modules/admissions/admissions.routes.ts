@@ -2,6 +2,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import type { Env } from '../../config/env.js';
+import { admissionFormRoutes } from './admission-form.routes.js';
 import { admissionsOfficeRoutes } from './admissions-office.routes.js';
 import { admissionsWebsiteRoutes } from './admissions-website.routes.js';
 import { guardianApplicationRoutes } from './guardian-applications.routes.js';
@@ -24,6 +25,7 @@ interface AdmissionsDeps {
 export function admissionsRouter({ prisma, env }: AdmissionsDeps): Router {
   const router = Router();
   router.use(admissionsWebsiteRoutes({ prisma, env }));
+  router.use(admissionFormRoutes({ prisma }));
   router.use(admissionsOfficeRoutes({ prisma }));
   router.use(guardianApplicationRoutes({ prisma }));
   return router;

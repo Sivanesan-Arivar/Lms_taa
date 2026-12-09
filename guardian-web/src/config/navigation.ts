@@ -1,5 +1,6 @@
 import {
   Award,
+  Bell,
   BookOpen,
   Calendar,
   FileCheck2,
@@ -25,7 +26,10 @@ export interface NavGroup {
 export const navigation: NavGroup[] = [
   {
     title: 'Overview',
-    items: [{ label: 'Overview', path: '/', icon: LayoutDashboard }],
+    items: [
+      { label: 'Overview', path: '/', icon: LayoutDashboard },
+      { label: 'Connect', path: '/connect', icon: Bell },
+    ],
   },
   {
     // Every entry here is about the linked child chosen at the top of the page.

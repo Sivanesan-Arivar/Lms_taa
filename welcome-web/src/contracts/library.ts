@@ -87,6 +87,12 @@ export const DOUBT_STATUSES = ['open', 'answered'] as const;
 export const doubtListQuerySchema = z.object({
   status: z.enum(DOUBT_STATUSES).optional(),
   courseId: z.uuid().optional(),
+  /** Doubts asked by students of this class. */
+  classId: z.uuid().optional(),
+  /** Matches the question or the student's name. */
+  search: z.string().trim().max(80).optional(),
+  /** `true`: only courses taught to the signed-in teacher's classes. */
+  mine: z.enum(['true', 'false']).optional(),
 });
 
 /** A doubt as staff see it: who asked, where, and the answer if there is one. */
@@ -97,7 +103,12 @@ export const doubtSchema = z.object({
   answeredBy: z.string().nullable(),
   answeredAt: z.string().nullable(),
   askedAt: z.string(),
-  student: z.object({ membershipId: z.string(), fullName: z.string() }),
+  student: z.object({
+    membershipId: z.string(),
+    fullName: z.string(),
+    email: z.string(),
+    classes: z.array(z.object({ id: z.string(), name: z.string() })),
+  }),
   course: z.object({ id: z.string(), title: z.string() }),
   lesson: z.object({ id: z.string(), title: z.string() }),
 });

@@ -30,12 +30,27 @@ export function doubtRoutes({ prisma }: { prisma: PrismaClient }): Router {
   // ------------------------------------------------------------------ staff
 
   router.get('/doubts', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { page, pageSize } = paginationQuerySchema.parse(req.query);
-    const { status, courseId } = doubtListQuerySchema.parse(req.query);
+    const { status, courseId, classId, search, mine } = doubtListQuerySchema.parse(req.query);
     const where: Prisma.DoubtWhereInput = {
-      ...(status === 'open' ? { answer: null } : status === 'answered' ? { answer: { not: null } } : {}),
-      ...(courseId ? { lesson: { courseId } } : {}),
+      AND: [
+        status === 'open' ? { answer: null } : status === 'answered' ? { answer: { not: null } } : {},
+        courseId ? { lesson: { courseId } } : {},
+        classId ? { student: { classes: { some: { classGroupId: classId } } } } : {},
+        mine === 'true'
+          ? { lesson: { course: { classes: { some: { classGroup: { teachers: { some: { teacherMembershipId: auth.membership.id } } } } } } } }
+          : {},
+        search
+          ? {
+              OR: [
+                { question: { contains: search, mode: 'insensitive' } },
+                { student: { user: { fullName: { contains: search, mode: 'insensitive' } } } },
+              ],
+            }
+          : {},
+      ],
     };
     const [rows, total] = await Promise.all([
       db.doubt.findMany({ where, include: doubtInclude, orderBy: doubtOrder(status), skip: (page - 1) * pageSize, take: pageSize }),

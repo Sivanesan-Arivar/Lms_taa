@@ -163,8 +163,25 @@ export const operations: Operation[] = [
   { method: 'get', path: '/materials/:id/file', tag: 'Library', summary: 'Download an item (students: only items for the academy or their classes)', access: [...STAFF, 'STUDENT'], response: 'file' },
   { method: 'get', path: '/student/materials', tag: 'Library', summary: "The student's library: items for the academy and for their classes", access: STUDENT, query: c.materialListQuerySchema, response: c.myMaterialsResponseSchema },
 
+  // ---- Class teachers
+  { method: 'get', path: '/classes/:id/teachers', tag: 'Academics', summary: 'Teachers assigned to a class', access: [...STAFF, 'STUDENT', 'GUARDIAN'], response: c.classTeacherListResponseSchema },
+  { method: 'post', path: '/classes/:id/teachers', tag: 'Academics', summary: 'Assign a teacher to a class', access: ADMIN, body: c.addClassTeacherRequestSchema, status: 201 },
+  { method: 'delete', path: '/classes/:id/teachers/:membershipId', tag: 'Academics', summary: 'Take a teacher off a class', access: ADMIN, status: 204 },
+
+  // ---- Admission form
+  { method: 'get', path: '/admissions/form/settings', tag: 'Admissions', summary: 'The website admission form as the academy set it up', access: ADMIN, response: c.admissionFormSettingsResponseSchema },
+  { method: 'put', path: '/admissions/form/settings', tag: 'Admissions', summary: 'Change the form: open or closed, wording, programmes, questions', access: ADMIN, body: c.admissionFormSettingsSchema, response: c.admissionFormSettingsResponseSchema },
+
+  // ---- Notifications
+  { method: 'get', path: '/students/directory', tag: 'Notifications', summary: 'Students with their classes and guardians; search, class and "no guardian yet" filters', access: STAFF, query: page.extend(c.directoryQuerySchema.shape), response: c.directoryListResponseSchema },
+  { method: 'post', path: '/notifications', tag: 'Notifications', summary: 'Send a notification to classes or students, their guardians or both', access: STAFF, body: c.notificationSendSchema, response: c.notificationSendResultSchema, status: 201 },
+  { method: 'get', path: '/notifications', tag: 'Notifications', summary: 'Sent notifications with read counts (teachers: their own)', access: STAFF, query: page, response: c.sentNotificationListResponseSchema },
+  { method: 'get', path: '/my/notifications', tag: 'Notifications', summary: 'My inbox, newest first, with the unread count', access: [...STUDENT, ...GUARDIAN], response: c.myNotificationsResponseSchema },
+  { method: 'post', path: '/my/notifications/:id/read', tag: 'Notifications', summary: 'Mark one as read', access: [...STUDENT, ...GUARDIAN], status: 204 },
+  { method: 'post', path: '/my/notifications/read-all', tag: 'Notifications', summary: 'Mark all as read', access: [...STUDENT, ...GUARDIAN], status: 204 },
+
   // ---- Doubts
-  { method: 'get', path: '/doubts', tag: 'Doubts', summary: 'Doubts students asked on lessons; open ones oldest first', access: STAFF, query: page.extend(c.doubtListQuerySchema.shape), response: c.doubtListResponseSchema },
+  { method: 'get', path: '/doubts', tag: 'Doubts', summary: 'Doubts students asked on lessons, by status, class, course or search; open ones oldest first', access: STAFF, query: page.extend(c.doubtListQuerySchema.shape), response: c.doubtListResponseSchema },
   { method: 'put', path: '/doubts/:id/answer', tag: 'Doubts', summary: 'Answer a doubt, or change the answer', access: STAFF, body: c.doubtAnswerSchema, response: c.doubtResponseSchema },
   { method: 'delete', path: '/doubts/:id', tag: 'Doubts', summary: 'Remove a doubt', access: STAFF, status: 204 },
   { method: 'get', path: '/student/lessons/:id/doubts', tag: 'Doubts', summary: "The student's doubts on a lesson, and classmates' answered ones (without names)", access: STUDENT, response: c.lessonDoubtListResponseSchema },

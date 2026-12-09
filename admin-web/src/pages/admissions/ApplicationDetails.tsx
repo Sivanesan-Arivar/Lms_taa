@@ -30,6 +30,15 @@ export function ApplicationDetails({ item }: { item: AdmissionDetail }) {
             </a>
           </Detail>
         </dl>
+        {item.answers.length > 0 && (
+          <dl className="mt-4 grid gap-3 rounded-xl border border-line p-3 sm:grid-cols-2">
+            {item.answers.map((answer) => (
+              <Detail key={answer.fieldId} label={answer.label}>
+                {answer.value}
+              </Detail>
+            ))}
+          </dl>
+        )}
         {item.message && (
           <div className="mt-4">
             <p className="text-xs text-muted">Message from the family</p>

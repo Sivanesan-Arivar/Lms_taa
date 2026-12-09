@@ -61,13 +61,19 @@ export const classSchema = z.object({
   academicYearName: z.string(),
   name: z.string(),
   studentCount: z.number().int(),
+  /** Teachers the academy administrator assigned to the class. */
+  teachers: z.array(z.object({ membershipId: z.string(), fullName: z.string() })),
 });
 export type ClassGroup = z.infer<typeof classSchema>;
 export const classResponseSchema = dataEnvelope(classSchema);
 export const classListResponseSchema = listEnvelope(classSchema);
+/** `mine=true`: only the classes the signed-in teacher is assigned to. */
+export const classListQuerySchema = z.object({ mine: z.enum(['true', 'false']).optional() });
 
 export const addClassStudentRequestSchema = z.object({ membershipId: z.uuid() });
 export const classStudentListResponseSchema = listEnvelope(person);
+export const addClassTeacherRequestSchema = z.object({ membershipId: z.uuid() });
+export const classTeacherListResponseSchema = listEnvelope(person);
 
 // ---- Guardian links ----
 export const createGuardianLinkRequestSchema = z.object({

@@ -1,8 +1,9 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { ChildLayout } from './components/ChildContext';
 import { AttendancePage, CalendarPage, CourseworkPage, DashboardPage, ResultsPage } from './pages/child';
-import { AdmissionPage } from './pages/AdmissionPage';
+import { AdmissionPage } from './pages/admission/AdmissionPage';
+import { NotificationsPage } from './pages/notifications/NotificationsPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { GoToLogin } from './pages/session/GoToLogin';
@@ -23,6 +24,9 @@ export function App() {
           <Route element={<AppShell />}>
             {/* Pages about the linked child share one choice of which child. */}
             <Route path="admission" element={<AdmissionPage />} />
+            <Route path="connect" element={<NotificationsPage />} />
+            {/* The old address of Connect. */}
+            <Route path="notifications" element={<Navigate to="/connect" replace />} />
             <Route element={<ChildLayout />}>
               <Route index element={<DashboardPage />} />
               <Route path="attendance" element={<AttendancePage />} />

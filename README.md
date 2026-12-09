@@ -2,7 +2,7 @@
 
 A multi-tenant learning management system for Thamarai Achievers Academy, built as five separate projects plus a database.
 
-**Start with [docs/GUIDE.md](docs/GUIDE.md)**: how to run it, every user's flow, managing the website, security, settings, deployment and troubleshooting. **What to do next** (before going live, and features to build) is in [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md).
+**Start with [docs/GUIDE.md](docs/GUIDE.md)**: how to run it, every user's flow, managing the website, security, settings, deployment and troubleshooting. **What to do next** (before going live, and features to build) is in [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md). **Changing the code?** Follow [docs/CONVENTIONS.md](docs/CONVENTIONS.md): folder layout, API and frontend rules, and the checks to run before every commit.
 
 | Folder | What it is | Docker service | Local URL |
 |---|---|---|---|

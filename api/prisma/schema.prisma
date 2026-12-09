@@ -46,6 +46,7 @@ model Academy {
   auditLogs     AuditLog[]
   academicYears AcademicYear[]
   subjects      Subject[]
+  admissionForm AdmissionForm?
 
   @@map("academies")
 }
@@ -80,17 +81,20 @@ model AcademyMembership {
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  academy      Academy                @relation(fields: [academyId], references: [id], onDelete: Restrict)
-  user         User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  academy      Academy                 @relation(fields: [academyId], references: [id], onDelete: Restrict)
+  user         User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
   sessions     Session[]
   classes      ClassStudent[]
-  guardianOf   GuardianLink[]         @relation("guardian")
-  guardedBy    GuardianLink[]         @relation("student")
+  guardianOf   GuardianLink[]          @relation("guardian")
+  guardedBy    GuardianLink[]          @relation("student")
   attempts     Attempt[]
   attendance   AttendanceRecord[]
   submissions  Submission[]
-  applications AdmissionApplication[] @relation("applicant")
+  applications AdmissionApplication[]  @relation("applicant")
   doubts       Doubt[]
+  teaching     ClassTeacher[]
+  sentNotices  Notification[]
+  notices      NotificationRecipient[]
 
   @@unique([academyId, userId, role])
   // Lets later tables reference a membership with a composite (academy_id, id) foreign key.
@@ -233,6 +237,7 @@ model ClassGroup {
   events       CalendarEvent[]
   timetable    TimetableSlot[]
   materials    StudyMaterial[]
+  teachers     ClassTeacher[]
 
   @@unique([academyId, academicYearId, name])
   @@unique([academyId, id])
@@ -668,6 +673,8 @@ model AdmissionApplication {
   email                String
   phone                String
   message              String          @default("")
+  /// Answers to the academy's own questions on the form: [{ fieldId, label, value }].
+  answers              Json            @default("[]")
   status               AdmissionStatus @default(NEW)
   nextFollowUpOn       DateTime?       @map("next_follow_up_on") @db.Date
   /// The student membership created on admission. Checked in code: a composite foreign key
@@ -833,4 +840,78 @@ model Doubt {
   @@index([academyId, lessonId])
   @@index([academyId, answeredAt])
   @@map("doubts")
+}
+
+// ---------------------------------------------------------------------------
+// Class teachers: the academy administrator assigns teachers (and administrators who teach)
+// to classes. The membership's role is checked by the API. Tenant-owned.
+// ---------------------------------------------------------------------------
+model ClassTeacher {
+  id                  String   @id @default(uuid()) @db.Uuid
+  academyId           String   @map("academy_id") @db.Uuid
+  classGroupId        String   @map("class_group_id") @db.Uuid
+  teacherMembershipId String   @map("teacher_membership_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  classGroup ClassGroup        @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Cascade)
+  teacher    AcademyMembership @relation(fields: [academyId, teacherMembershipId], references: [academyId, id], onDelete: Cascade)
+
+  @@unique([classGroupId, teacherMembershipId])
+  @@index([academyId, teacherMembershipId])
+  @@map("class_teachers")
+}
+
+// ---------------------------------------------------------------------------
+// The website's admission form as the academy administrator set it up: wording, whether it is
+// open, programme choices, optional built-in questions and the academy's own questions.
+// One row per academy; the shape is validated by admissionFormSettingsSchema. Tenant-owned.
+// ---------------------------------------------------------------------------
+model AdmissionForm {
+  academyId String   @id @map("academy_id") @db.Uuid
+  settings  Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  academy Academy @relation(fields: [academyId], references: [id], onDelete: Cascade)
+
+  @@map("admission_forms")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications: a message staff send to students and/or their guardians. One recipient row
+// per person, with when they read it; a guardian's row names the student it is about.
+// Tenant-owned.
+// ---------------------------------------------------------------------------
+model Notification {
+  id                 String   @id @default(uuid()) @db.Uuid
+  academyId          String   @map("academy_id") @db.Uuid
+  senderMembershipId String   @map("sender_membership_id") @db.Uuid
+  title              String
+  /// Plain text. Never rendered as HTML.
+  body               String
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sender     AcademyMembership       @relation(fields: [academyId, senderMembershipId], references: [academyId, id], onDelete: Restrict)
+  recipients NotificationRecipient[]
+
+  @@unique([academyId, id])
+  @@index([academyId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationRecipient {
+  id                  String    @id @default(uuid()) @db.Uuid
+  academyId           String    @map("academy_id") @db.Uuid
+  notificationId      String    @map("notification_id") @db.Uuid
+  membershipId        String    @map("membership_id") @db.Uuid
+  /// The student the message concerns: the recipient themself, or a guardian's child.
+  studentMembershipId String    @map("student_membership_id") @db.Uuid
+  readAt              DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  notification Notification      @relation(fields: [academyId, notificationId], references: [academyId, id], onDelete: Cascade)
+  recipient    AcademyMembership @relation(fields: [academyId, membershipId], references: [academyId, id], onDelete: Cascade)
+
+  @@unique([notificationId, membershipId, studentMembershipId])
+  @@index([academyId, membershipId, readAt])
+  @@map("notification_recipients")
 }

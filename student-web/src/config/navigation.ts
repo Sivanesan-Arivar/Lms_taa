@@ -1,5 +1,6 @@
 import {
   Award,
+  Bell,
   BookOpen,
   Calendar,
   Clock,
@@ -30,6 +31,7 @@ export const navigation: NavGroup[] = [
     title: 'Learning',
     items: [
       { label: 'Dashboard', path: '/', icon: LayoutDashboard },
+      { label: 'Connect', path: '/connect', icon: Bell },
       { label: 'Courses', path: '/courses', icon: BookOpen },
       { label: 'Study Material', path: '/materials', icon: Library },
       { label: 'Assignments', path: '/assignments', icon: ClipboardList },

@@ -24,7 +24,7 @@ export function TopBar(props: {
   const session = useSession();
   const { signOut } = useAuth();
   const membership = activeMembership(session);
-  const notifications = navItems.find((item) => item.path === '/notifications');
+  const notifications = navItems.find((item) => item.path === '/connect');
 
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line px-3 sm:px-5 lg:px-7">
@@ -45,7 +45,7 @@ export function TopBar(props: {
         {notifications && (
           <Link
             to={notifications.path}
-            aria-label="Notifications"
+            aria-label="Connect"
             className="rounded-full p-2 text-ink hover:bg-primary-soft"
           >
             <Bell size={20} aria-hidden="true" />

@@ -325,6 +325,28 @@ Course and assessment pages show a short checklist ("Add a lesson", "Upload a vi
   **Answered** lists the rest; an answer can be changed later. Every student of that lesson sees
   the answer, without the asker's name.
 
+### Class teachers, notifications and the admission form
+
+- **Signing in:** the website's Login page is for **students and parents only**. Teachers and
+  administrators sign in on the staff portal's own address (for example `admin.<domain>/login`);
+  old "Teacher Login" links forward there.
+- **Class teachers:** Classes → **Teachers** on a class: the academy administrator assigns teachers
+  (added under Users) to each class. The Teachers column shows who teaches what.
+- **Notifications** (menu): **Send** a message (start from a template: test reminder, absence,
+  homework, holiday, fees) to whole classes and/or chosen students, to the students, their
+  guardians or both, optionally also by email. **Students & guardians** lists every student with
+  their classes and guardians, flags those with **no guardian linked**, and lets you tick students
+  and press **Notify selected**. **Sent** shows how many have read each message. Students and
+  parents see a bell with the unread count and a **Notifications** page.
+- **Admission form:** Admissions → **Application form**: open or close the form, change the
+  title, introduction and thank-you message, list the courses offered, switch the optional
+  standard questions (date of birth, current school, message) and **add your own questions**
+  (short answer, paragraph, list, date, number; required or not; reorder or delete). The website
+  shows the changes at once, and the answers appear on each application.
+- **Doubts** now show the student's classes, the course and lesson, and how long each has waited
+  (amber after 6 hours, red after a day); filter by class, course, "only my classes" or search,
+  and **Send & next** moves straight to the next waiting doubt.
+
 ### Admissions (academy administrators)
 
 **Admissions** in the menu is the admissions CRM:

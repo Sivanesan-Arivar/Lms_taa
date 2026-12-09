@@ -3,6 +3,8 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { z } from 'zod';
 import {
   ERROR_CODES,
+  admissionAnswerSchema,
+  type AdmissionAnswer,
   type AdmissionDetail,
   type AdmissionStatus,
   type AdmissionSummary,
@@ -69,6 +71,7 @@ export async function detail(db: TenantClient, id: string): Promise<AdmissionDet
     dateOfBirth: fromDate(row.dateOfBirth),
     currentSchool: row.currentSchool,
     message: row.message,
+    answers: admissionAnswerSchema.array().catch([]).parse(row.answers),
     student: student
       ? { membershipId: student.id, fullName: student.user.fullName, email: student.user.email }
       : null,
@@ -88,6 +91,7 @@ export async function createApplication(
   academyId: string,
   input: ApplyInput,
   passwordHash: string,
+  answers: AdmissionAnswer[] = [],
 ): Promise<{ applicationId: string; userId: string; membershipId: string }> {
   try {
     return await prisma.$transaction(async (tx) => {
@@ -110,6 +114,7 @@ export async function createApplication(
           email: input.email,
           phone: input.phone,
           message: input.message,
+          answers: answers as unknown as Prisma.InputJsonValue,
         },
       });
       await tx.admissionNote.create({

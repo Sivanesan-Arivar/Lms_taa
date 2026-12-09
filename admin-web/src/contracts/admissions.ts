@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_FORM_ANSWER, admissionAnswerSchema, admissionFormSettingsSchema } from './admission-form.js';
 import { emailSchema, newPasswordSchema } from './auth.js';
 import { dataEnvelope, paginationMetaSchema } from './envelope.js';
 
@@ -51,8 +52,13 @@ export const phoneSchema = z
 
 // ---- Website ----
 
-/** Whether the website may take applications, and for which academy. */
-export const admissionFormInfoSchema = z.object({ open: z.boolean(), academyName: z.string().nullable() });
+/** Whether the website may take applications, for which academy, and the form it set up. */
+export const admissionFormInfoSchema = z.object({
+  open: z.boolean(),
+  academyName: z.string().nullable(),
+  /** Null when no academy takes applications from the website. */
+  form: admissionFormSettingsSchema.nullable(),
+});
 export const admissionFormInfoResponseSchema = dataEnvelope(admissionFormInfoSchema);
 
 export const admissionApplyRequestSchema = z.object({
@@ -68,6 +74,8 @@ export const admissionApplyRequestSchema = z.object({
   /** The parent's new password for Parent Login. */
   password: newPasswordSchema,
   message: text(2000).default(''),
+  /** Answers to the academy's own questions, by question key. Checked against the form. */
+  answers: z.record(z.string().max(40), z.string().trim().max(MAX_FORM_ANSWER)).default({}),
   /** The parent agrees to be contacted about the application. */
   consent: z.literal(true, 'Please agree to be contacted about this application'),
 });
@@ -106,6 +114,8 @@ export const admissionDetailSchema = admissionSummarySchema.extend({
   dateOfBirth: z.string().nullable(),
   currentSchool: z.string(),
   message: z.string(),
+  /** Answers to the academy's own questions on the form. */
+  answers: z.array(admissionAnswerSchema),
   /** The student account created on admission. */
   student: z.object({ membershipId: z.string(), fullName: z.string(), email: z.string() }).nullable(),
   notes: z.array(admissionNoteSchema),

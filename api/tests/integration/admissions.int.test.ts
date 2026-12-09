@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   admissionDetailResponseSchema,
+  DEFAULT_ADMISSION_FORM,
   admissionFormInfoResponseSchema,
   admissionListResponseSchema,
   myApplicationListResponseSchema,
@@ -71,10 +72,14 @@ afterAll(async () => {
 describe('applying on the website', () => {
   it('says whether applications are open, and for which academy', async () => {
     const open = await request(ctx.app).get('/api/v1/admissions/form');
-    expect(admissionFormInfoResponseSchema.parse(open.body).data).toEqual({ open: true, academyName: 'north academy' });
+    expect(admissionFormInfoResponseSchema.parse(open.body).data).toEqual({
+      open: true,
+      academyName: 'north academy',
+      form: DEFAULT_ADMISSION_FORM,
+    });
 
     const shut = await request(closed.app).get('/api/v1/admissions/form');
-    expect(admissionFormInfoResponseSchema.parse(shut.body).data).toEqual({ open: false, academyName: null });
+    expect(admissionFormInfoResponseSchema.parse(shut.body).data).toEqual({ open: false, academyName: null, form: null });
     expect((await apply(application(), closed.app)).status).toBe(404);
   });
 

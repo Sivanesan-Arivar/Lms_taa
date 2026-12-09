@@ -6,10 +6,11 @@ import { MyClassesCard } from '../components/MyClassesCard';
 import { studentOverviewResponseSchema } from '../contracts';
 import { useSession } from '../session/SessionProvider';
 import { Agenda, attendanceRate } from './school-life';
+import { TodayCard } from './timetable';
 
 function Tile({ icon: Icon, label, value, to }: { icon: LucideIcon; label: string; value: string | number; to: string }) {
   return (
-    <Link to={to} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 hover:border-primary">
+    <Link to={to} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3 hover:border-primary sm:p-4">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
         <Icon size={20} aria-hidden="true" />
       </span>
@@ -46,7 +47,7 @@ export function DashboardPage() {
       )}
       {overview && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="At a glance">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="At a glance">
             <Tile icon={BookOpen} label="Courses" value={overview.courses.length} to="/courses" />
             <Tile
               icon={ClipboardList}
@@ -62,6 +63,8 @@ export function DashboardPage() {
             />
             <Tile icon={CalendarCheck} label="Attendance" value={rate === null ? '—' : `${rate}%`} to="/attendance" />
           </div>
+
+          <TodayCard />
 
           <section className="rounded-2xl border border-line bg-white p-5" aria-labelledby="coming-up">
             <h2 id="coming-up" className="text-base font-semibold text-ink">

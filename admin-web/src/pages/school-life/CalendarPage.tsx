@@ -1,4 +1,4 @@
-// Calendar page: manage events beside the "Coming up" agenda.
+// Calendar page: a month grid or list of what is coming up, above the events manager.
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '../../api/client';
 import { useClasses } from '../../api/queries';
@@ -7,7 +7,7 @@ import { card } from '../../components/styles';
 import { calendarResponseSchema, eventSchema } from '../../contracts';
 import { formatWhen, fromLocalInput, localToday, toLocalInput } from '../../lib/dates';
 import { errorText } from '../../lib/errors';
-import { Agenda } from './Agenda';
+import { CalendarBoard } from './CalendarBoard';
 
 export function CalendarPage() {
   const classes = useClasses();
@@ -23,7 +23,23 @@ export function CalendarPage() {
   const items = calendar.data?.data ?? [];
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="space-y-5">
+      <section className={`${card} p-4 sm:p-5`} aria-labelledby="agenda-title">
+        <h2 id="agenda-title" className="text-base font-semibold text-ink">
+          Academy calendar
+        </h2>
+        <p className="mt-1 text-sm text-muted">Events, assignment due dates and assessments. Pick a day to see what is on.</p>
+        <div className="mt-4">
+          {calendar.isPending && <p className="text-sm text-muted">Loading…</p>}
+          {calendar.isError && (
+            <p role="alert" className="text-sm text-danger">
+              {errorText(calendar.error)}
+            </p>
+          )}
+          {calendar.data && <CalendarBoard items={items} rangeNote="Shows from today to about two months ahead." />}
+        </div>
+      </section>
+
       <ResourceSection
         title="Events"
         description="Dates everyone should know about: holidays, meetings, trips. Choose a class to limit an event to it."
@@ -61,23 +77,6 @@ export function CalendarPage() {
           { header: 'For', cell: (event) => event.class?.name ?? 'Whole academy' },
         ]}
       />
-
-      <section className={`${card} p-5`} aria-labelledby="agenda-title">
-        <h2 id="agenda-title" className="text-base font-semibold text-ink">
-          Coming up
-        </h2>
-        <p className="mt-1 text-sm text-muted">Events, assignment due dates and assessments in the next two months.</p>
-        <div className="mt-4">
-          {calendar.isPending && <p className="text-sm text-muted">Loading…</p>}
-          {calendar.isError && (
-            <p role="alert" className="text-sm text-danger">
-              {errorText(calendar.error)}
-            </p>
-          )}
-          {calendar.data && items.length === 0 && <p className="text-sm text-muted">Nothing is scheduled.</p>}
-          <Agenda items={items} />
-        </div>
-      </section>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { ERROR_CODES, admissionApplyRequestSchema } from '../../contracts/index.
 import { recordAudit } from '../../lib/audit.js';
 import { AppError } from '../../lib/errors.js';
 import { hashPassword } from '../../lib/password.js';
+import { checkApplication, loadFormSettings } from './admission-form.service.js';
 import { createApplication } from './admissions.service.js';
 
 interface Deps {
@@ -37,16 +38,19 @@ export function admissionsWebsiteRoutes({ prisma, env }: Deps): Router {
 
   router.get('/admissions/form', async (_req, res) => {
     const academy = await admissionsAcademy();
+    const form = academy ? await loadFormSettings(prisma, academy.id) : null;
     res.set('Cache-Control', 'no-store');
-    res.json({ data: { open: academy !== null, academyName: academy?.name ?? null } });
+    res.json({ data: { open: academy !== null && form !== null && form.open, academyName: academy?.name ?? null, form } });
   });
 
   router.post('/admissions/apply', applyLimiter, async (req, res) => {
     const input = admissionApplyRequestSchema.parse(req.body);
     const academy = await admissionsAcademy();
-    if (!academy) {
+    const form = academy ? await loadFormSettings(prisma, academy.id) : null;
+    if (!academy || !form?.open) {
       throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Online applications are not open. Please contact the academy.');
     }
+    const answers = checkApplication(form, input);
     if (await prisma.user.findUnique({ where: { email: input.email } })) {
       throw new AppError(
         409,
@@ -56,7 +60,7 @@ export function admissionsWebsiteRoutes({ prisma, env }: Deps): Router {
     }
 
     const passwordHash = await hashPassword(input.password);
-    const created = await createApplication(prisma, academy.id, input, passwordHash);
+    const created = await createApplication(prisma, academy.id, input, passwordHash, answers);
 
     await recordAudit(prisma, {
       academyId: academy.id,

@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { useSiteContent } from './content/siteContent';
 import { applyTheme } from './content/theme';
-import { LandingPage } from './pages/LandingPage';
-import { AdmissionPage } from './pages/AdmissionPage';
-import { LoginPage } from './pages/LoginPage';
+import { LandingPage } from './pages/landing/LandingPage';
+import { AdmissionPage } from './pages/admission/AdmissionPage';
+import { LoginPage } from './pages/login/LoginPage';
 
 /** Three pages: the website itself, the login page its Login button opens, and the admission form. */
 export function App() {

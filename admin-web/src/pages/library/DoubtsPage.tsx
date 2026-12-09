@@ -1,56 +1,139 @@
-// Doubts students asked on lessons. Open ones come first, oldest first, each with a box to
-// answer it; the answer is shown to every student of that lesson.
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageCircleQuestion } from 'lucide-react';
-import { useState } from 'react';
-import { apiSend } from '../../api/client';
+// Doubts students asked on lessons. Counters at the top, filters by status, class, course and
+// "my classes", a search, and one card per doubt with the student, class, lesson, waiting
+// time and the answer box. "Send & next" moves straight to the next waiting doubt.
+import { useQuery } from '@tanstack/react-query';
+import { CheckCircle2, Hourglass, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { apiGet } from '../../api/client';
+import { useClasses } from '../../api/queries';
 import { listAll } from '../../api/resources';
-import { Pill } from '../../components/Pill';
-import { card, inputClass, primaryButton, smallButton } from '../../components/styles';
-import { showToast } from '../../components/Toaster';
-import { DOUBT_STATUSES, doubtResponseSchema, doubtSchema, type Doubt } from '../../contracts';
-import { formatWhen } from '../../lib/dates';
+import { card, inlineInputClass } from '../../components/styles';
+import { courseSchema, doubtListResponseSchema, doubtSchema } from '../../contracts';
 import { errorText } from '../../lib/errors';
+import { DoubtCard } from './DoubtCard';
+import { doubtsPath, waitingFor, type DoubtFilters, type DoubtStatus } from './doubtFilters';
 
-type Status = (typeof DOUBT_STATUSES)[number];
-const TABS: { value: Status; label: string }[] = [
-  { value: 'open', label: 'Waiting for an answer' },
+const TABS: { value: DoubtStatus; label: string }[] = [
+  { value: 'open', label: 'Waiting' },
   { value: 'answered', label: 'Answered' },
+  { value: 'all', label: 'All' },
 ];
 
-export function DoubtsPage() {
-  const [status, setStatus] = useState<Status>('open');
-  const list = useQuery({
-    queryKey: ['doubts', status],
-    queryFn: ({ signal }) => listAll(`/doubts?status=${status}`, doubtSchema, signal),
+function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
+/** How many doubts match the filters with the given status (one tiny request). */
+function useCount(filters: DoubtFilters, status: 'open' | 'answered') {
+  const path = doubtsPath({ ...filters, status });
+  return useQuery({
+    queryKey: ['doubts', 'count', path],
+    queryFn: ({ signal }) => apiGet(`${path}${path.includes('?') ? '&' : '?'}pageSize=1`, doubtListResponseSchema, { signal }),
     retry: false,
   });
+}
+
+export function DoubtsPage() {
+  const now = useNow();
+  const classes = useClasses().data?.rows ?? [];
+  const courses = useQuery({ queryKey: ['courses'], queryFn: ({ signal }) => listAll('/courses', courseSchema, signal), retry: false }).data?.rows ?? [];
+  const [filters, setFilters] = useState<DoubtFilters>({ status: 'open', classId: '', courseId: '', search: '', mine: false });
+  const set = (change: Partial<DoubtFilters>) => setFilters((current) => ({ ...current, ...change }));
+
+  const list = useQuery({
+    queryKey: ['doubts', doubtsPath(filters)],
+    queryFn: ({ signal }) => listAll(doubtsPath(filters), doubtSchema, signal),
+    retry: false,
+  });
+  const open = useCount(filters, 'open');
+  const answered = useCount(filters, 'answered');
   const rows = list.data?.rows ?? [];
+  const oldestOpen = filters.status === 'open' ? rows[0] : undefined;
+
+  // "Send & next": once the answered doubt leaves the list, focus the one now in its place.
+  const answerBoxes = useRef<(HTMLTextAreaElement | null)[]>([]);
+  const [focusNext, setFocusNext] = useState<number | null>(null);
+  useEffect(() => {
+    if (focusNext === null || list.isFetching) return;
+    const box = answerBoxes.current[Math.min(focusNext, rows.length - 1)];
+    box?.focus();
+    box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFocusNext(null);
+  }, [focusNext, list.isFetching, rows.length]);
 
   return (
     <div className="space-y-4">
       <section className={`${card} p-5`}>
         <h2 className="text-base font-semibold text-ink">Doubts</h2>
         <p className="mt-1 text-sm text-muted">
-          Questions students asked on lessons. Your answer is shown to every student of that lesson, without the asker’s name.
+          Questions students asked under lessons. Answer the oldest first; every student of that lesson sees the answer, without the asker's name.
         </p>
-        <div role="tablist" aria-label="Doubts" className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="flex items-center gap-3 rounded-xl bg-danger-soft/60 p-4">
+            <Hourglass size={22} aria-hidden="true" className="text-danger" />
+            <div>
+              <p className="text-2xl font-bold text-ink">{open.data?.meta.total ?? '…'}</p>
+              <p className="text-xs text-muted">
+                Waiting for an answer
+                {oldestOpen ? ` · oldest ${waitingFor(oldestOpen.askedAt, now).text}` : ''}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl bg-success-soft/60 p-4">
+            <CheckCircle2 size={22} aria-hidden="true" className="text-success" />
+            <div>
+              <p className="text-2xl font-bold text-ink">{answered.data?.meta.total ?? '…'}</p>
+              <p className="text-xs text-muted">Answered</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className={`${card} flex flex-wrap items-center gap-3 p-4`} aria-label="Filters">
+        <div role="tablist" aria-label="Status" className="flex gap-1 rounded-lg bg-canvas p-1">
           {TABS.map((tab) => (
             <button
               key={tab.value}
               type="button"
               role="tab"
-              aria-selected={status === tab.value}
-              onClick={() => setStatus(tab.value)}
-              className={`rounded-lg px-3.5 py-2 text-sm font-medium ${
-                status === tab.value ? 'bg-primary text-white' : 'border border-line text-ink hover:bg-primary-soft'
-              }`}
+              aria-selected={filters.status === tab.value}
+              onClick={() => set({ status: tab.value })}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium ${filters.status === tab.value ? 'bg-white text-primary-strong shadow-sm' : 'text-muted hover:text-ink'}`}
             >
               {tab.label}
-              {status === tab.value && list.data ? ` (${list.data.total})` : ''}
             </button>
           ))}
         </div>
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <input type="checkbox" checked={filters.mine} onChange={(event) => set({ mine: event.target.checked })} />
+          Only my classes
+        </label>
+        <select aria-label="Class" value={filters.classId} onChange={(event) => set({ classId: event.target.value })} className={inlineInputClass}>
+          <option value="">All classes</option>
+          {classes.map((group) => (
+            <option key={group.id} value={group.id}>
+              {group.name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Course" value={filters.courseId} onChange={(event) => set({ courseId: event.target.value })} className={inlineInputClass}>
+          <option value="">All courses</option>
+          {courses.map((course) => (
+            <option key={course.id} value={course.id}>
+              {course.title}
+            </option>
+          ))}
+        </select>
+        <label className="relative min-w-52 flex-1">
+          <span className="sr-only">Search doubts</span>
+          <Search size={16} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input type="search" value={filters.search} onChange={(event) => set({ search: event.target.value })} placeholder="Search a question or student…" className={`${inlineInputClass} w-full pl-9`} />
+        </label>
       </section>
 
       {list.isPending && <p className="text-sm text-muted">Loading…</p>}
@@ -61,86 +144,27 @@ export function DoubtsPage() {
       )}
       {list.isSuccess && rows.length === 0 && (
         <p className="rounded-2xl border border-dashed border-line bg-white px-6 py-14 text-center text-sm text-muted">
-          {status === 'open' ? 'No doubts waiting. Well done!' : 'No answered doubts yet.'}
+          {filters.status === 'open' ? 'No doubts waiting. Well done!' : 'No doubts match these filters.'}
         </p>
       )}
       <ul className="space-y-3">
-        {rows.map((doubt) => (
-          <DoubtCard key={doubt.id} doubt={doubt} />
+        {rows.map((doubt, index) => (
+          <DoubtCard
+            key={doubt.id}
+            ref={(element) => {
+              answerBoxes.current[index] = element;
+            }}
+            doubt={doubt}
+            now={now}
+            onAnswered={() => setFocusNext(index)}
+          />
         ))}
       </ul>
+      {list.data && list.data.total > rows.length && (
+        <p className="text-xs text-muted">
+          Showing the first {rows.length} of {list.data.total}. Use the filters to narrow the list.
+        </p>
+      )}
     </div>
-  );
-}
-
-function DoubtCard({ doubt }: { doubt: Doubt }) {
-  const queryClient = useQueryClient();
-  const [answer, setAnswer] = useState(doubt.answer ?? '');
-  const [confirming, setConfirming] = useState(false);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['doubts'] });
-
-  const save = useMutation({
-    mutationFn: () => apiSend('PUT', `/doubts/${doubt.id}/answer`, { answer }, doubtResponseSchema),
-    onSuccess: async () => {
-      showToast(doubt.answer ? 'Answer updated' : 'Answer sent');
-      await refresh();
-    },
-  });
-  const remove = useMutation({
-    mutationFn: () => apiSend('DELETE', `/doubts/${doubt.id}`, undefined),
-    onSuccess: async () => {
-      showToast('Doubt removed');
-      await refresh();
-    },
-  });
-  const error = save.error ?? remove.error;
-
-  return (
-    <li className={`${card} p-5`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 gap-3">
-          <MessageCircleQuestion size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-primary-strong" />
-          <div className="min-w-0">
-            <p className="whitespace-pre-wrap text-sm font-medium text-ink">{doubt.question}</p>
-            <p className="mt-1 text-xs text-muted">
-              {doubt.student.fullName} · {doubt.course.title} › {doubt.lesson.title} · {formatWhen(doubt.askedAt)}
-            </p>
-          </div>
-        </div>
-        {doubt.answer ? <Pill tone="good">Answered by {doubt.answeredBy ?? 'staff'}</Pill> : <Pill tone="warn">Waiting</Pill>}
-      </div>
-
-      <form
-        className="mt-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save.mutate();
-        }}
-      >
-        <label className="block text-sm font-medium text-ink">
-          {doubt.answer ? 'Answer' : 'Your answer'}
-          <textarea required rows={3} maxLength={5000} value={answer} onChange={(event) => setAnswer(event.target.value)} className={inputClass} />
-        </label>
-        {error && (
-          <p role="alert" className="mt-2 text-sm text-danger">
-            {errorText(error)}
-          </p>
-        )}
-        <div className="mt-3 flex flex-wrap justify-end gap-2">
-          {confirming ? (
-            <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className="rounded-lg bg-danger px-3 py-1.5 text-xs font-medium text-white">
-              Confirm delete
-            </button>
-          ) : (
-            <button type="button" onClick={() => setConfirming(true)} className={smallButton}>
-              Delete
-            </button>
-          )}
-          <button type="submit" disabled={save.isPending || answer.trim() === '' || answer === doubt.answer} className={primaryButton}>
-            {save.isPending ? 'Saving…' : doubt.answer ? 'Update answer' : 'Send answer'}
-          </button>
-        </div>
-      </form>
-    </li>
   );
 }

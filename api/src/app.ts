@@ -12,6 +12,7 @@ import { ERROR_CODES } from './contracts/index.js';
 import { openApiDocument } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './lib/error-handler.js';
 import { AppError } from './lib/errors.js';
+import { FAVICON_ICO } from './lib/favicon.js';
 import type { Logger } from './lib/logger.js';
 import type { Mailer } from './lib/mailer.js';
 import { authenticate, csrfProtection } from './middleware/auth.js';
@@ -29,6 +30,7 @@ import { siteRouter } from './modules/site/site.routes.js';
 import { admissionsRouter } from './modules/admissions/admissions.routes.js';
 import { markingRouter } from './modules/marking/marking.routes.js';
 import { libraryRouter } from './modules/library/library.routes.js';
+import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { timetableRouter } from './modules/timetable/timetable.routes.js';
 import { membersRouter } from './modules/members/members.routes.js';
 
@@ -116,7 +118,13 @@ export function createApp({ env, logger, checkDatabase, prisma, mailer }: AppDep
   v1.use(markingRouter({ prisma }));
   v1.use(timetableRouter({ prisma }));
   v1.use(libraryRouter({ prisma, env, storage }));
+  v1.use(notificationsRouter({ prisma, mailer, logger }));
   app.use('/api/v1', v1);
+
+  // Files opened straight from the API show the academy icon, not a stale or missing one.
+  app.get('/favicon.ico', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=604800').type('image/x-icon').send(FAVICON_ICO);
+  });
 
   app.use(notFoundHandler);
   app.use(errorHandler(logger));

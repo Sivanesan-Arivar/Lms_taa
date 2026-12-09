@@ -161,16 +161,17 @@ describe('signing in from the welcome website', () => {
     expect(await ctx.prisma.session.count()).toBe(0);
   });
 
-  it('signs a teacher in with Teacher Login, to the administration portal', async () => {
-    const response = await login(seed.north.members.TEACHER.email, 'admin');
-    expect(response.status).toBe(200);
-    expect(cookieNames(response)).toEqual(['lms_session_admin']);
+  it('never signs staff in from the website: they use the staff portal directly', async () => {
+    for (const role of ['TEACHER', 'ACADEMY_ADMIN', 'STUDENT'] as const) {
+      const response = await login(seed.north.members[role].email, 'admin');
+      expect(response.status).toBe(403);
+      expect(response.body.error.message).toContain('staff portal');
+      expect(cookieNames(response)).toEqual([]);
+    }
+    expect(await ctx.prisma.session.count()).toBe(0);
   });
 
-  it('refuses Teacher Login to a student, and needs a login to be chosen', async () => {
-    const response = await login(seed.north.members.STUDENT.email, 'admin');
-    expect(response.status).toBe(403);
-    expect(response.body.error.message).toContain('not a teacher account');
+  it('needs Student Login or Parent Login to be chosen', async () => {
     expect((await login(seed.north.members.STUDENT.email)).status).toBe(403);
     expect(await ctx.prisma.session.count()).toBe(0);
   });

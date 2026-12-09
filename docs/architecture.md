@@ -2,7 +2,7 @@
 
 Status: **Phase 0 approved; Phase 1 built** (see `docs/phase-reports/phase-1.md`). Section 2 was revised during Phase 1: the applications are fully separate projects, not an npm workspace.
 
-Source requirements: `prompt.txt`. UI reference: `8b8f770ee2ed15fbe26888bab2555f93.webp`.
+Source requirements: [`docs/reference/requirements.txt`](reference/requirements.txt). UI reference: [`docs/reference/ui-reference.webp`](reference/ui-reference.webp).
 
 ---
 

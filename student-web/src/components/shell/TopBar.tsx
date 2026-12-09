@@ -1,11 +1,11 @@
 // The bar above every page: menu button, page title, notifications, the user and "Sign out".
-import { Bell, LogOut, Menu, UserRound } from 'lucide-react';
+import { LogOut, Menu, UserRound } from 'lucide-react';
 import type { RefObject } from 'react';
-import { Link } from 'react-router-dom';
-import { currentTitle, navItems } from '../../config/navigation';
+import { currentTitle } from '../../config/navigation';
 import { activeMembership, roleLabels } from '../../config/portals';
 import { initials } from '../../lib/initials';
 import { useAuth, useSession } from '../../session/SessionProvider';
+import { NotificationBell } from './NotificationBell';
 
 interface TopBarProps {
   pathname: string;
@@ -18,7 +18,6 @@ export function TopBar({ pathname, menuOpen, menuButton, onOpenMenu }: TopBarPro
   const session = useSession();
   const { signOut } = useAuth();
   const membership = activeMembership(session);
-  const notifications = navItems.find((item) => item.path === '/notifications');
 
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line px-3 sm:px-5 lg:px-7">
@@ -36,11 +35,7 @@ export function TopBar({ pathname, menuOpen, menuButton, onOpenMenu }: TopBarPro
         <h1 className="truncate text-lg font-semibold text-ink">{currentTitle(pathname)}</h1>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        {notifications && (
-          <Link to={notifications.path} aria-label="Notifications" className="rounded-full p-2 text-ink hover:bg-primary-soft">
-            <Bell size={20} aria-hidden="true" />
-          </Link>
-        )}
+        <NotificationBell />
         <span className="hidden h-6 w-px bg-line sm:block" aria-hidden="true" />
         <div className="flex items-center gap-3">
           <span

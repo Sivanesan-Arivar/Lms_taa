@@ -12,7 +12,7 @@ import { Link } from 'react-router-dom';
 import { markingPath, useMarkingQueue } from '../api/marking';
 import { brand } from '../config/brand';
 import { useSession } from '../session/SessionProvider';
-import { AcademyStatsTiles } from './ReportsPage';
+import { AcademyStatsTiles } from './reports/ReportsPage';
 
 /** adminOnly: academy administrators only; the API refuses others anyway. */
 const quickActions: { label: string; detail: string; to: string; icon: LucideIcon; adminOnly?: boolean }[] = [
