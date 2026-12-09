@@ -6,7 +6,7 @@ import { importResultResponseSchema, MAX_IMPORT_ROWS, type ImportResult } from '
 import { downloadCsv, type Cell } from '../lib/csv';
 import { readTable, toRecords } from '../lib/sheet';
 import { Modal, ModalActions } from './Modal';
-import { smallButton } from './ResourceSection';
+import { primaryIconButton as primaryButton, smallButton } from './styles';
 import { showToast } from './Toaster';
 
 export interface ImportSpec {
@@ -25,9 +25,6 @@ export interface ImportSpec {
   /** How a row is shown in the preview. */
   preview: (record: Record<string, string>) => string;
 }
-
-const primaryButton =
-  'inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-strong disabled:opacity-50';
 
 /** Choose an Excel or CSV file, check what will be added, then add it and see what happened to each row. */
 export function ImportDialog({ spec, onClose }: { spec: ImportSpec; onClose: () => void }) {

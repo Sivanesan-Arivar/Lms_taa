@@ -15,3 +15,4 @@ export * from './admissions.js';
 export * from './marking.js';
 export * from './imports.js';
 export * from './timetable.js';
+export * from './library.js';

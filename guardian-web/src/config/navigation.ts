@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { SessionInfo } from '../contracts';
+import { brand } from './brand';
 
 export interface NavItem {
   label: string;
@@ -46,6 +47,14 @@ export const navigation: NavGroup[] = [
 ];
 
 export const navItems: NavItem[] = navigation.flatMap((group) => group.items);
+
+/** The heading shown in the top bar for the page at this address. */
+export function currentTitle(pathname: string): string {
+  const match = navItems.find((item) =>
+    item.path === '/' ? pathname === '/' : pathname.startsWith(item.path),
+  );
+  return match?.label ?? brand.portalName;
+}
 
 /** Every role allowed into this portal sees the same menu. */
 export function visibleNavigation(_session: SessionInfo): NavGroup[] {

@@ -1,25 +1,26 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
-import { AdmissionPage, AdmissionsPage } from './pages/AdmissionPages';
+import { AdmissionPage, AdmissionsPage } from './pages/admissions';
 import {
   AssessmentEditorPage,
   AssessmentsPage,
   AttemptGradingPage,
   GradingPage,
   QuestionBankPage,
-} from './pages/AssessmentPages';
-import { CourseEditorPage, CoursesPage } from './pages/CoursePages';
+} from './pages/assessments';
+import { CourseEditorPage, CoursesPage } from './pages/courses';
 import { DashboardPage } from './pages/DashboardPage';
-import { AcademicSetupPage, AcademiesPage, ClassesPage, UsersPage } from './pages/ManagementPages';
+import { AcademicSetupPage, AcademiesPage, ClassesPage, UsersPage } from './pages/management';
 import { AuditLogPage } from './pages/MembersPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ReportsPage } from './pages/ReportsPage';
-import { AssignmentPage, AssignmentsPage, AttendancePage, CalendarPage } from './pages/SchoolLifePages';
+import { AssignmentPage, AssignmentsPage, AttendancePage, CalendarPage } from './pages/school-life';
 import { LoginPage } from './pages/session/LoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/session/PasswordPages';
+import { DoubtsPage, MaterialsPage } from './pages/library';
 import { TimetablePage } from './pages/TimetablePage';
-import { WebsitePage } from './pages/WebsitePage';
+import { WebsitePage } from './pages/website';
 import { RequireSession } from './session/RequireSession';
 import { SessionProvider } from './session/SessionProvider';
 
@@ -53,6 +54,8 @@ export function App() {
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="timetable" element={<TimetablePage />} />
+            <Route path="materials" element={<MaterialsPage />} />
+            <Route path="doubts" element={<DoubtsPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="settings" element={<ProfilePage />} />
             <Route path="audit-log" element={<AuditLogPage />} />

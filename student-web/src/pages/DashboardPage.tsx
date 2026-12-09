@@ -5,7 +5,7 @@ import { apiGet } from '../api/client';
 import { MyClassesCard } from '../components/MyClassesCard';
 import { studentOverviewResponseSchema } from '../contracts';
 import { useSession } from '../session/SessionProvider';
-import { Agenda, attendanceRate } from './SchoolLifePages';
+import { Agenda, attendanceRate } from './school-life';
 
 function Tile({ icon: Icon, label, value, to }: { icon: LucideIcon; label: string; value: string | number; to: string }) {
   return (

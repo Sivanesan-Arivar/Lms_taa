@@ -28,6 +28,7 @@ import { schoolLifeRouter } from './modules/schoollife/schoollife.routes.js';
 import { siteRouter } from './modules/site/site.routes.js';
 import { admissionsRouter } from './modules/admissions/admissions.routes.js';
 import { markingRouter } from './modules/marking/marking.routes.js';
+import { libraryRouter } from './modules/library/library.routes.js';
 import { timetableRouter } from './modules/timetable/timetable.routes.js';
 import { membersRouter } from './modules/members/members.routes.js';
 
@@ -114,6 +115,7 @@ export function createApp({ env, logger, checkDatabase, prisma, mailer }: AppDep
   v1.use(admissionsRouter({ prisma, env }));
   v1.use(markingRouter({ prisma }));
   v1.use(timetableRouter({ prisma }));
+  v1.use(libraryRouter({ prisma, env, storage }));
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

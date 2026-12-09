@@ -90,6 +90,7 @@ model AcademyMembership {
   attendance   AttendanceRecord[]
   submissions  Submission[]
   applications AdmissionApplication[] @relation("applicant")
+  doubts       Doubt[]
 
   @@unique([academyId, userId, role])
   // Lets later tables reference a membership with a composite (academy_id, id) foreign key.
@@ -204,9 +205,10 @@ model Subject {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  academy   Academy    @relation(fields: [academyId], references: [id], onDelete: Restrict)
+  academy   Academy         @relation(fields: [academyId], references: [id], onDelete: Restrict)
   courses   Course[]
   questions Question[]
+  materials StudyMaterial[]
 
   @@unique([academyId, name])
   @@unique([academyId, id])
@@ -230,6 +232,7 @@ model ClassGroup {
   assignments  AssignmentClass[]
   events       CalendarEvent[]
   timetable    TimetableSlot[]
+  materials    StudyMaterial[]
 
   @@unique([academyId, academicYearId, name])
   @@unique([academyId, id])
@@ -327,6 +330,7 @@ model Lesson {
 
   course Course      @relation(fields: [academyId, courseId], references: [academyId, id], onDelete: Restrict)
   files  MediaFile[]
+  doubts Doubt[]
 
   @@unique([academyId, id])
   @@index([academyId, courseId, position])
@@ -765,4 +769,68 @@ model SubmissionImage {
   @@unique([academyId, id])
   @@index([academyId, submissionId])
   @@map("submission_images")
+}
+
+// ---------------------------------------------------------------------------
+// Study material library: notes and previous-year papers, filed by subject. With no class an
+// item is for every student of the academy; with a class, only for that class. Each row owns
+// one uploaded file in UPLOAD_DIR. Tenant-owned.
+// ---------------------------------------------------------------------------
+enum MaterialKind {
+  NOTES
+  PREVIOUS_YEAR_PAPER
+  OTHER
+}
+
+model StudyMaterial {
+  id           String       @id @default(uuid()) @db.Uuid
+  academyId    String       @map("academy_id") @db.Uuid
+  subjectId    String       @map("subject_id") @db.Uuid
+  classGroupId String?      @map("class_group_id") @db.Uuid
+  kind         MaterialKind @default(NOTES)
+  title        String
+  /// The exam year of a previous-year paper, such as 2024. Optional for other kinds.
+  year         Int?
+  storedName   String       @unique @map("stored_name")
+  originalName String       @map("original_name")
+  mimeType     String       @map("mime_type")
+  sizeBytes    Int          @map("size_bytes")
+  uploadedBy   String?      @map("uploaded_by") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subject    Subject     @relation(fields: [academyId, subjectId], references: [academyId, id], onDelete: Restrict)
+  classGroup ClassGroup? @relation(fields: [academyId, classGroupId], references: [academyId, id], onDelete: Restrict)
+
+  @@unique([academyId, id])
+  @@index([academyId, subjectId, kind])
+  @@index([academyId, classGroupId])
+  @@map("study_materials")
+}
+
+// ---------------------------------------------------------------------------
+// Doubts: a question a student asks about one lesson, and a teacher's answer. Answered
+// doubts on a lesson are shown to every student of that lesson, without the asker's name.
+// Tenant-owned.
+// ---------------------------------------------------------------------------
+model Doubt {
+  id                     String    @id @default(uuid()) @db.Uuid
+  academyId              String    @map("academy_id") @db.Uuid
+  lessonId               String    @map("lesson_id") @db.Uuid
+  studentMembershipId    String    @map("student_membership_id") @db.Uuid
+  /// Plain text. Never rendered as HTML.
+  question               String
+  answer                 String?
+  answeredByMembershipId String?   @map("answered_by_membership_id") @db.Uuid
+  answeredAt             DateTime? @map("answered_at") @db.Timestamptz(3)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lesson  Lesson            @relation(fields: [academyId, lessonId], references: [academyId, id], onDelete: Cascade)
+  student AcademyMembership @relation(fields: [academyId, studentMembershipId], references: [academyId, id], onDelete: Restrict)
+
+  @@unique([academyId, id])
+  @@index([academyId, lessonId])
+  @@index([academyId, answeredAt])
+  @@map("doubts")
 }

@@ -7,10 +7,12 @@ import {
   ClipboardList,
   FileCheck2,
   LayoutDashboard,
+  Library,
   Settings,
   type LucideIcon,
 } from 'lucide-react';
 import type { SessionInfo } from '../contracts';
+import { brand } from './brand';
 
 export interface NavItem {
   label: string;
@@ -29,6 +31,7 @@ export const navigation: NavGroup[] = [
     items: [
       { label: 'Dashboard', path: '/', icon: LayoutDashboard },
       { label: 'Courses', path: '/courses', icon: BookOpen },
+      { label: 'Study Material', path: '/materials', icon: Library },
       { label: 'Assignments', path: '/assignments', icon: ClipboardList },
       { label: 'Exams & Quizzes', path: '/assessments', icon: FileCheck2 },
       { label: 'Results', path: '/results', icon: Award },
@@ -51,6 +54,14 @@ export const navigation: NavGroup[] = [
 ];
 
 export const navItems: NavItem[] = navigation.flatMap((group) => group.items);
+
+/** The heading shown in the top bar for the page at this address. */
+export function currentTitle(pathname: string): string {
+  const match = navItems.find((item) =>
+    item.path === '/' ? pathname === '/' : pathname.startsWith(item.path),
+  );
+  return match?.label ?? brand.portalName;
+}
 
 /** Every role allowed into this portal sees the same menu. */
 export function visibleNavigation(_session: SessionInfo): NavGroup[] {

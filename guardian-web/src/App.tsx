@@ -1,7 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { ChildLayout } from './components/ChildContext';
-import { AttendancePage, CalendarPage, CourseworkPage, DashboardPage, ResultsPage } from './pages/ChildPages';
+import { AttendancePage, CalendarPage, CourseworkPage, DashboardPage, ResultsPage } from './pages/child';
 import { AdmissionPage } from './pages/AdmissionPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProfilePage } from './pages/ProfilePage';

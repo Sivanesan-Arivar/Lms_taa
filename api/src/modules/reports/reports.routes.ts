@@ -1,8 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
-import { z } from 'zod';
 import {
-  ERROR_CODES,
   type AcademyStats,
   type ClassReport,
   type ClassReportRow,
@@ -10,17 +8,15 @@ import {
   type Result,
   type StudentOverview,
 } from '../../contracts/index.js';
-import { AppError } from '../../lib/errors.js';
-import { forAcademy, type TenantClient } from '../../lib/tenant.js';
-import { requireRole, type AuthContext, type AuthMembership } from '../../middleware/auth.js';
-import { coursesFor } from '../courses/courses.routes.js';
-import { assignmentsFor, attendanceOverviewFor, calendarFor } from '../schoollife/schoollife.routes.js';
-
-const STAFF: MembershipRole[] = ['ACADEMY_ADMIN', 'TEACHER'];
-const idParam = z.object({ id: z.uuid() });
-const DAY_MS = 86_400_000;
-
-const notFound = (what: string) => new AppError(404, ERROR_CODES.NOT_FOUND, `${what} not found`);
+import type { TenantClient } from '../../lib/tenant.js';
+import { requireRole } from '../../middleware/auth.js';
+import { coursesFor } from '../courses/courses.service.js';
+import { assignmentsFor } from '../schoollife/assignments.service.js';
+import { attendanceOverviewFor } from '../schoollife/attendance.service.js';
+import { calendarFor } from '../schoollife/calendar.service.js';
+import { STAFF, idParam, tenantTools } from '../shared/access.js';
+import { notFound } from '../shared/errors.js';
+import { DAY_MS } from '../shared/format.js';
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 const average = (values: number[]) =>
@@ -69,10 +65,7 @@ async function overviewFor(db: TenantClient, studentMembershipId: string): Promi
 
 export function reportsRouter({ prisma }: { prisma: PrismaClient }): Router {
   const router = Router();
-
-  type Scoped = AuthContext & { membership: AuthMembership };
-  /** Every query below goes through this: the academy comes from the session only. */
-  const scope = (auth: Scoped): TenantClient => forAcademy(prisma, auth.membership.academyId);
+  const { scope } = tenantTools(prisma);
 
   router.get('/student/overview', async (req, res) => {
     const auth = requireRole(req, 'STUDENT');

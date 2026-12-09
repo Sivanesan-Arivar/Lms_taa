@@ -1,26 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { z } from 'zod';
 import { ApiError } from '../api/client';
 import { createResource, deleteResource, listAll, updateResource } from '../api/resources';
-import { Modal, ModalActions } from './Modal';
+import { ResourceForm } from './resource-section/ResourceForm';
+import { ResourceCards, ResourceTable } from './resource-section/ResourceRows';
+import type { Column, Field } from './resource-section/types';
+import { smallButton } from './styles';
 import { showToast } from './Toaster';
 import { useMediaQuery, WIDE } from './useMediaQuery';
 
-export interface Field {
-  name: string;
-  label: string;
-  type?: 'text' | 'email' | 'password' | 'date' | 'datetime-local' | 'time' | 'url' | 'number' | 'select';
-  options?: { value: string; label: string }[];
-  optional?: boolean;
-  hint?: string;
-}
-
-export interface Column<T> {
-  header: string;
-  cell: (row: T) => ReactNode;
-}
+export type { Column, Field } from './resource-section/types';
 
 interface ResourceSectionProps<S extends z.ZodType<{ id: string }>> {
   title: string;
@@ -53,10 +44,6 @@ interface ResourceSectionProps<S extends z.ZodType<{ id: string }>> {
   /** Extra buttons beside Add, for example Import or Export. */
   headerActions?: ReactNode;
 }
-
-const inputClass = 'mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink';
-export const smallButton =
-  'inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-primary-soft disabled:opacity-50';
 
 const message = (error: unknown) =>
   error instanceof ApiError
@@ -171,6 +158,9 @@ export function ResourceSection<S extends z.ZodType<{ id: string }>>(props: Reso
 
   const rows = list.data?.rows ?? [];
   const hasActions = Boolean(canEdit || canDelete || props.rowActions);
+  const placeholder =
+    (list.isPending || rows.length === 0) && !list.isError ? (list.isPending ? 'Loading…' : props.emptyMessage) : null;
+  const rowProps = { title: props.title, columns: props.columns, rows, placeholder, actions: hasActions ? actions : null };
 
   return (
     <section className="rounded-2xl border border-line bg-white" aria-labelledby={`${formId}-title`}>
@@ -182,74 +172,32 @@ export function ResourceSection<S extends z.ZodType<{ id: string }>>(props: Reso
           {props.description && <p className="mt-1 text-sm text-muted">{props.description}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        {props.headerActions}
-        {canCreate && (
-          <button
-            type="button"
-            onClick={() => open('new')}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-strong"
-          >
-            <Plus size={16} aria-hidden="true" /> {props.addLabel}
-          </button>
-        )}
+          {props.headerActions}
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => open('new')}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-strong"
+            >
+              <Plus size={16} aria-hidden="true" /> {props.addLabel}
+            </button>
+          )}
         </div>
       </div>
 
       {editing !== null && (
-        <Modal title={formTitle} description={props.title} onClose={closeForm} busy={save.isPending} size={fields.length > 4 ? 'lg' : 'md'}>
-        <form onSubmit={onSubmit} aria-label={formTitle}>
-          <div className={`grid gap-4 ${fields.length > 1 ? 'sm:grid-cols-2' : ''}`}>
-            {fields.map((field) => (
-              <label key={field.name} className="block text-sm font-medium text-ink">
-                {field.label}
-                {field.optional && <span className="font-normal text-muted"> (optional)</span>}
-                {field.type === 'select' ? (
-                  <select
-                    required={!field.optional}
-                    value={values[field.name] ?? ''}
-                    onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
-                    className={inputClass}
-                  >
-                    {field.options?.length === 0 && <option value="">Nothing to choose from yet</option>}
-                    {field.options?.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type={field.type ?? 'text'}
-                    required={!field.optional}
-                    autoComplete={field.type === 'password' ? 'new-password' : 'off'}
-                    value={values[field.name] ?? ''}
-                    onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
-                    className={inputClass}
-                  />
-                )}
-                {field.hint && <span className="mt-1 block text-xs font-normal text-muted">{field.hint}</span>}
-              </label>
-            ))}
-          </div>
-          {save.isError && (
-            <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
-              {message(save.error)}
-            </p>
-          )}
-          <ModalActions>
-            <button type="button" onClick={closeForm} disabled={save.isPending} className={smallButton}>
-              <X size={14} aria-hidden="true" /> Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={save.isPending}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-strong disabled:opacity-60"
-            >
-              {save.isPending ? 'Saving…' : editing === 'new' ? (props.createLabel ?? 'Save') : 'Save'}
-            </button>
-          </ModalActions>
-        </form>
-        </Modal>
+        <ResourceForm
+          title={formTitle}
+          sectionTitle={props.title}
+          fields={fields}
+          values={values}
+          onChange={setValues}
+          onSubmit={onSubmit}
+          onClose={closeForm}
+          busy={save.isPending}
+          error={save.isError ? message(save.error) : null}
+          submitLabel={editing === 'new' ? (props.createLabel ?? 'Save') : 'Save'}
+        />
       )}
 
       {(list.isError || actionError) && (
@@ -258,76 +206,7 @@ export function ResourceSection<S extends z.ZodType<{ id: string }>>(props: Reso
         </p>
       )}
 
-      {wide ? (
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">{props.title}</caption>
-          <thead className="border-y border-line bg-canvas text-xs uppercase tracking-wide text-muted">
-            <tr>
-              {props.columns.map((column) => (
-                <th key={column.header} scope="col" className="px-5 py-3 font-medium">
-                  {column.header}
-                </th>
-              ))}
-              {hasActions && (
-                <th scope="col" className="px-5 py-3 text-right font-medium">
-                  Actions
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {(list.isPending || rows.length === 0) && !list.isError && (
-              <tr>
-                <td colSpan={props.columns.length + (hasActions ? 1 : 0)} className="px-5 py-8 text-center text-muted">
-                  {list.isPending ? 'Loading…' : props.emptyMessage}
-                </td>
-              </tr>
-            )}
-            {rows.map((row) => (
-              <tr key={row.id}>
-                {props.columns.map((column) => (
-                  <td key={column.header} className="px-5 py-3 text-ink">
-                    {column.cell(row)}
-                  </td>
-                ))}
-                {hasActions && (
-                  <td className="px-5 py-3">
-                    <div className="flex justify-end gap-2">{actions(row)}</div>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      ) : (
-        // Phones: one card per record, the first column as its title and the rest labelled.
-        <ul className="mt-4 divide-y divide-line border-t border-line" aria-label={props.title}>
-          {(list.isPending || rows.length === 0) && !list.isError && (
-            <li className="px-5 py-8 text-center text-sm text-muted">{list.isPending ? 'Loading…' : props.emptyMessage}</li>
-          )}
-          {rows.map((row) => {
-            const [first, ...rest] = props.columns;
-            return (
-              <li key={row.id} className="px-5 py-4">
-                {first && <div className="text-sm font-medium text-ink">{first.cell(row)}</div>}
-                {rest.length > 0 && (
-                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                    {rest.map((column) => (
-                      <div key={column.header} className="contents">
-                        <dt className="text-xs text-muted">{column.header}</dt>
-                        <dd className="min-w-0 text-ink [overflow-wrap:anywhere]">{column.cell(row)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {hasActions && <div className="mt-3 flex flex-wrap gap-2">{actions(row)}</div>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {wide ? <ResourceTable {...rowProps} /> : <ResourceCards {...rowProps} />}
       {list.data && list.data.total > rows.length && (
         <p className="border-t border-line px-5 py-3 text-xs text-muted">
           Showing the first {rows.length} of {list.data.total}.

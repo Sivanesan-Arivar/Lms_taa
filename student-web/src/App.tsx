@@ -1,13 +1,14 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
-import { AssessmentsPage, AttemptPage, ResultsPage } from './pages/AssessmentPages';
-import { CoursePage, CoursesPage } from './pages/CoursePage';
+import { AssessmentsPage, AttemptPage, ResultsPage } from './pages/assessments';
+import { CoursePage, CoursesPage } from './pages/courses';
 import { DashboardPage } from './pages/DashboardPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { AssignmentsPage, AttendancePage, CalendarPage } from './pages/SchoolLifePages';
+import { AssignmentsPage, AttendancePage, CalendarPage } from './pages/school-life';
 import { GoToLogin } from './pages/session/GoToLogin';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/session/PasswordPages';
+import { MaterialsPage } from './pages/MaterialsPage';
 import { TimetablePage } from './pages/TimetablePage';
 import { RequireSession } from './session/RequireSession';
 import { SessionProvider } from './session/SessionProvider';
@@ -33,6 +34,7 @@ export function App() {
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="timetable" element={<TimetablePage />} />
+            <Route path="materials" element={<MaterialsPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route
               path="*"

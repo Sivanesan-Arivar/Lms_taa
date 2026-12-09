@@ -225,16 +225,21 @@ the built-in starting content.
 2. **Dashboard**: number of courses, assignments to hand in, marked results, attendance, what is
    coming up in the next 30 days, and the student's classes.
 3. **Courses**: the published courses of the student's classes. Open one to watch its videos and
-   download its files.
-4. **Assignments**: press **Hand in work** (or **Change your answer**) to write the answer and
+   download its files. Under each lesson is a **Doubts** box: type a question and press **Ask
+   doubt**. The teacher's answer appears there. Answers to classmates' doubts on the same lesson
+   are shown too, without their names. A doubt can be taken back until it is answered.
+4. **Study Material**: notes and previous-year papers for the whole academy and for the student's
+   own classes, grouped by subject, with tabs for Notes, Previous-year papers and Other. **Open**
+   shows or downloads the file.
+5. **Assignments**: press **Hand in work** (or **Change your answer**) to write the answer and
    attach a file in a pop-up window; read the teacher's marks and feedback.
-5. **Exams & Quizzes**: start a timed test. The deadline is fixed when it starts. Answers are saved
+6. **Exams & Quizzes**: start a timed test. The deadline is fixed when it starts. Answers are saved
    as they go. Choice questions are marked the moment it is handed in; written answers are
    marked by a teacher.
-6. **Results**: every marked test and assignment.
-7. **Attendance** and **Calendar**: their record, upcoming tests, due dates and academy events.
-8. **Profile & Settings**: their details and changing their password.
-9. **Sign out** returns to the website's login page.
+7. **Results**: every marked test and assignment.
+8. **Attendance** and **Calendar**: their record, upcoming tests, due dates and academy events.
+9. **Profile & Settings**: their details and changing their password.
+10. **Sign out** returns to the website's login page.
 
 ---
 
@@ -308,6 +313,17 @@ Course and assessment pages show a short checklist ("Add a lesson", "Upload a vi
   button appears.
 - **Homework images:** teachers add **Pictures** to a homework; students add **photos of their
   pages** when handing in (up to 10). Teachers see the photos on each hand-in and while marking.
+
+### Study material and doubts
+
+- **Study Material** (menu): press **Upload material**, give a title, subject, kind (Notes,
+  Previous-year paper or Other), who it is for (**Every student** or one class), the exam year if
+  it is a paper, and choose a PDF or a picture (PNG, JPEG, WebP). Filter by subject and kind; **Open**,
+  **Edit** and **Delete** on each item. A subject or class that still holds material cannot be deleted.
+- **Doubts** (menu): questions students asked under lessons. **Waiting for an answer** lists the
+  oldest first, with the student, course and lesson; write the answer and press **Send answer**.
+  **Answered** lists the rest; an answer can be changed later. Every student of that lesson sees
+  the answer, without the asker's name.
 
 ### Admissions (academy administrators)
 

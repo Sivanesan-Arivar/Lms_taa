@@ -3,7 +3,7 @@
 Where the project stands, what must happen before real students and parents use it, and what
 is worth building next. For how everything works today, see [GUIDE.md](GUIDE.md).
 
-_Last updated: 8 December 2026._
+_Last updated: 9 December 2026._
 
 ---
 
@@ -20,10 +20,15 @@ Built and working on a local machine (Docker), with tests passing:
 | Student portal: courses and videos, exams, homework, results, attendance, calendar | Done |
 | Parent portal: child's attendance, results, coursework, calendar, admission status | Done |
 | Admin portal: users, classes, courses, question bank, exams, Marking, attendance, reports, audit log | Done |
+| NEET/JEE mock tests: negative marking, numerical answers, ranks, percentiles, topic analysis | Done |
+| Teacher invitations, Excel import/export, timetable with live class links, homework images | Done |
+| Study material library: notes and previous-year papers per subject, for everyone or one class | Done |
+| Doubts: students ask under a lesson, teachers answer, classmates see answers without names | Done |
 | Pop-up forms; phone, tablet and desktop layouts | Done |
 | Production set-up (HTTPS proxy, backups) | Written; not yet run on a real server |
 
-**Nothing has been committed to git yet.** Everything exists only in this folder.
+The code is on GitHub (`main` has the first two commits). Work since then is on the `dev` branch
+and not yet committed: the modular clean-up, the study material library and doubts.
 
 ---
 
@@ -31,7 +36,7 @@ Built and working on a local machine (Docker), with tests passing:
 
 In order. None of these needs new code.
 
-1. **Commit and push the code** to the GitHub repository, so it is not only on one computer.
+1. **Commit and push the `dev` branch**, so the latest work is not only on one computer.
 2. **Check the website content with the academy** and publish it from the Website editor:
    result figures, phone numbers, address, course list, and permission to use the logo.
    *The first real save from the Website editor has not been done yet; do it here.*
@@ -64,23 +69,19 @@ Ordered by value to a NEET/JEE coaching academy.
 - **Enquiry / call-back form** for visitors who only want a call, without creating an account.
 - **Export to Excel (CSV)** and an **assigned counsellor** per application.
 
-**Built on the `dev` branch (9 December 2026):** NEET/JEE mock tests with negative marking,
-numerical answers, ranks, percentiles and topic analysis; teacher invitations by email, Teacher
-Login and the Marking queue; import of students and questions from Excel; exports to Excel;
-timetables with live class links; homework images from teachers and students. See GUIDE.md.
+Already built: mock tests (3.2), Excel import, timetable and live class links (3.3), the study
+material library (3.3) and doubts on lessons. See GUIDE.md.
 
 ### 3.2 Exams built for NEET and JEE
 
-- **Mock tests in the real format**: subject sections (Physics, Chemistry, Biology/Maths),
-  **negative marking**, numerical-answer questions, and a section-wise score report.
-- **Rank and percentile** within a batch, and topic-wise strengths and weaknesses.
-- **Bulk question import** from Excel, with images for diagrams and equations.
+- **Images in questions** for diagrams and equations (mock tests and Excel import are done).
+- **Practice mode**: unlimited topic-wise practice from the question bank, with instant answers.
+- **Weak-topic revision list** built from each student's mock-test topic analysis.
 
 ### 3.3 Classes and teaching
 
-- **Import students from Excel** instead of adding them one by one.
-- **Timetable** per batch, and a **live class link** (Zoom/Meet) on the calendar.
-- **Study material library** (PDF notes, previous-year papers) per subject.
+- **Doubt notifications**: tell the teacher when a doubt arrives and the student when it is answered.
+- **Study material for parents** to see, if the academy wants it.
 
 ### 3.4 Parents and students
 

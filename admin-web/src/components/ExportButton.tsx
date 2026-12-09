@@ -1,7 +1,7 @@
 import { FileDown } from 'lucide-react';
 import { useState } from 'react';
 import { downloadCsv, type Cell } from '../lib/csv';
-import { smallButton } from './ResourceSection';
+import { smallButton } from './styles';
 import { showToast } from './Toaster';
 
 /** Loads the rows when pressed (so the list is complete, not just the page on screen) and downloads them for Excel. */

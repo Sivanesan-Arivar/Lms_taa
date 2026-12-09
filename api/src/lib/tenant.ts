@@ -34,6 +34,8 @@ const TENANT_MODELS = new Set([
   'TimetableSlot',
   'AssignmentImage',
   'SubmissionImage',
+  'StudyMaterial',
+  'Doubt',
 ]);
 
 const WHERE_OPERATIONS = new Set([

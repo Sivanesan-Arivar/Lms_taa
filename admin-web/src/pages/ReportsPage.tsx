@@ -13,12 +13,10 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError, apiGet } from '../api/client';
-import { listAll } from '../api/resources';
-import { academyStatsResponseSchema, classReportResponseSchema, classSchema } from '../contracts';
-
-const errorText = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
+import { apiGet } from '../api/client';
+import { useClasses } from '../api/queries';
+import { academyStatsResponseSchema, classReportResponseSchema } from '../contracts';
+import { errorText } from '../lib/errors';
 
 const percent = (value: number | null) => (value === null ? '—' : `${value}%`);
 
@@ -141,11 +139,7 @@ function ClassReportTable({ classId }: { classId: string }) {
 }
 
 export function ReportsPage() {
-  const classes = useQuery({
-    queryKey: ['classes'],
-    queryFn: ({ signal }) => listAll('/classes', classSchema, signal),
-    retry: false,
-  });
+  const classes = useClasses();
   const [chosen, setChosen] = useState('');
   const classId = chosen || classes.data?.rows[0]?.id || '';
 

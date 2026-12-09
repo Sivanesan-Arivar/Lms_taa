@@ -155,6 +155,22 @@ export const operations: Operation[] = [
   { method: 'delete', path: '/timetable/:id', tag: 'Timetable', summary: 'Remove a slot', access: STAFF, status: 204 },
   { method: 'get', path: '/student/timetable', tag: 'Timetable', summary: "The student's weekly timetable, with live class links", access: STUDENT, response: c.myTimetableResponseSchema },
 
+  // ---- Study material library
+  { method: 'get', path: '/materials', tag: 'Library', summary: 'Notes and previous-year papers, by subject, class or kind', access: STAFF, query: page.extend(c.materialListQuerySchema.shape), response: c.studyMaterialListResponseSchema },
+  { method: 'post', path: '/materials', tag: 'Library', summary: 'Upload an item (PDF or picture); its details travel in the query string', access: STAFF, query: c.materialUploadQuerySchema, body: 'file', response: c.studyMaterialResponseSchema, status: 201 },
+  { method: 'patch', path: '/materials/:id', tag: 'Library', summary: 'Change the title, subject, class, kind or year', access: STAFF, body: c.materialUpdateSchema, response: c.studyMaterialResponseSchema },
+  { method: 'delete', path: '/materials/:id', tag: 'Library', summary: 'Remove an item and its file', access: STAFF, status: 204 },
+  { method: 'get', path: '/materials/:id/file', tag: 'Library', summary: 'Download an item (students: only items for the academy or their classes)', access: [...STAFF, 'STUDENT'], response: 'file' },
+  { method: 'get', path: '/student/materials', tag: 'Library', summary: "The student's library: items for the academy and for their classes", access: STUDENT, query: c.materialListQuerySchema, response: c.myMaterialsResponseSchema },
+
+  // ---- Doubts
+  { method: 'get', path: '/doubts', tag: 'Doubts', summary: 'Doubts students asked on lessons; open ones oldest first', access: STAFF, query: page.extend(c.doubtListQuerySchema.shape), response: c.doubtListResponseSchema },
+  { method: 'put', path: '/doubts/:id/answer', tag: 'Doubts', summary: 'Answer a doubt, or change the answer', access: STAFF, body: c.doubtAnswerSchema, response: c.doubtResponseSchema },
+  { method: 'delete', path: '/doubts/:id', tag: 'Doubts', summary: 'Remove a doubt', access: STAFF, status: 204 },
+  { method: 'get', path: '/student/lessons/:id/doubts', tag: 'Doubts', summary: "The student's doubts on a lesson, and classmates' answered ones (without names)", access: STUDENT, response: c.lessonDoubtListResponseSchema },
+  { method: 'post', path: '/student/lessons/:id/doubts', tag: 'Doubts', summary: 'Ask a doubt on a lesson of one of my courses', access: STUDENT, body: c.doubtQuestionSchema, response: c.lessonDoubtResponseSchema, status: 201 },
+  { method: 'delete', path: '/student/doubts/:id', tag: 'Doubts', summary: 'Take back my own doubt before it is answered', access: STUDENT, status: 204 },
+
   // ---- Marking
   { method: 'get', path: '/marking/queue', tag: 'Marking', summary: 'Written exam answers and homework still waiting for a mark, oldest first', access: STAFF, response: c.markingQueueResponseSchema },
 

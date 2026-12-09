@@ -11,6 +11,8 @@ import {
   Globe,
   GraduationCap,
   LayoutDashboard,
+  Library,
+  MessageCircleQuestion,
   School,
   ScrollText,
   Settings,
@@ -58,6 +60,8 @@ export const navigation: NavGroup[] = [
     title: 'Teaching',
     items: [
       { label: 'Courses', path: '/courses', icon: BookOpen },
+      { label: 'Study Material', path: '/materials', icon: Library },
+      { label: 'Doubts', path: '/doubts', icon: MessageCircleQuestion },
       { label: 'Question Bank', path: '/question-bank', icon: FileQuestion },
       { label: 'Assessments', path: '/assessments', icon: FileCheck2 },
       { label: 'Marking', path: '/grading', icon: Award },
