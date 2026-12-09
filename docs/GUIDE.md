@@ -129,9 +129,13 @@ docker compose down                            # stop everything; data is kept
 |---|---|---|
 | Student | Website → **Login** → **Student Login** | Student portal dashboard |
 | Parent / guardian | Website → **Login** → **Parent Login** | Guardian portal overview |
-| Teacher | Administration portal sign-in page (also linked as "Staff login" on the website) | Administration dashboard |
+| Teacher | Administration portal sign-in page (invited by email by the academy administrator) | Administration dashboard |
 | Academy administrator | Administration portal sign-in page | Administration dashboard |
 | Platform administrator | Administration portal sign-in page | Administration dashboard (Academies, Website) |
+
+Staff (teachers and administrators) **never sign in on the website**: the website login offers only
+Student Login and Parent Login, and the API refuses a staff sign-in coming from it. Give staff the
+administration portal's own address (for example `admin.<domain>/login`).
 
 The student and guardian portals **have no sign-in page of their own.** Anyone who opens them
 without being signed in, opens their old `/login` address, or signs out, is taken to the
@@ -222,8 +226,11 @@ the built-in starting content.
 ## 5. Student flow
 
 1. Website → **Login** → **Student Login** → email and password → **Sign in**.
-2. **Dashboard**: number of courses, assignments to hand in, marked results, attendance, what is
-   coming up in the next 30 days, and the student's classes.
+2. **Dashboard**: number of courses, assignments to hand in, marked results, attendance; a
+   **Today** card with today's classes (and **Join live class** when one is on); what is coming up
+   in the next 30 days; and the student's classes.
+   **Connect** (menu, and the bell at the top with the unread count): messages from teachers and
+   the office; open one to mark it read, or **Mark all as read**.
 3. **Courses**: the published courses of the student's classes. Open one to watch its videos and
    download its files. Under each lesson is a **Doubts** box: type a question and press **Ask
    doubt**. The teacher's answer appears there. Answers to classmates' doubts on the same lesson
@@ -237,7 +244,10 @@ the built-in starting content.
    as they go. Choice questions are marked the moment it is handed in; written answers are
    marked by a teacher.
 7. **Results**: every marked test and assignment.
-8. **Attendance** and **Calendar**: their record, upcoming tests, due dates and academy events.
+8. **Timetable**: a **Live now** card with **Join live class** and a countdown to the next class;
+   **Day** view (choose a day, classes on a timeline with free gaps) and **Week** view.
+   **Attendance** and **Calendar**: their record, and a **Month** grid (or **List**) of tests, due
+   dates and academy events; pick a day to see what is on.
 9. **Profile & Settings**: their details and changing their password.
 10. **Sign out** returns to the website's login page.
 
@@ -252,7 +262,9 @@ the built-in starting content.
    A parent who has applied but whose child is not admitted yet sees a link to their application.
 4. **Admission**: each application, its stage (Applied → Contacted → Test / visit → Decision) and
    what that stage means. The academy's internal notes are never shown to parents.
-5. **Profile & Settings**, and **Sign out** (returns to the website's login page).
+5. **Connect** (menu, and the bell at the top): messages from the academy, each marked with the
+   child it is about.
+6. **Profile & Settings**, and **Sign out** (returns to the website's login page).
 
 A parent sees only children an academy administrator has linked to them, and only that
 academy's data.
@@ -296,7 +308,9 @@ Course and assessment pages show a short checklist ("Add a lesson", "Upload a vi
 
 - Add a teacher under **Users** with their email and **no password**: they are emailed a link
   (valid 3 days) to set their own. Existing accounts get a notice instead.
-- Teachers sign in with **Teacher Login** on the website (or the administration portal).
+- Teachers sign in on the **administration portal's own sign-in page** (the website login is for
+  students and parents only). The academy administrator assigns them to classes (Classes →
+  **Teachers**).
 - **Marking** (menu): everything waiting, exams and homework, oldest first. **Start marking**
   and **Save and mark next** go from one piece of work to the next; **Full marks** / **0** set a mark
   in one tap; "Show only the answers to mark" hides automatically marked questions.
@@ -325,19 +339,19 @@ Course and assessment pages show a short checklist ("Add a lesson", "Upload a vi
   **Answered** lists the rest; an answer can be changed later. Every student of that lesson sees
   the answer, without the asker's name.
 
-### Class teachers, notifications and the admission form
+### Class teachers, Connect and the admission form
 
 - **Signing in:** the website's Login page is for **students and parents only**. Teachers and
   administrators sign in on the staff portal's own address (for example `admin.<domain>/login`);
   old "Teacher Login" links forward there.
 - **Class teachers:** Classes → **Teachers** on a class: the academy administrator assigns teachers
   (added under Users) to each class. The Teachers column shows who teaches what.
-- **Notifications** (menu): **Send** a message (start from a template: test reminder, absence,
+- **Connect** (menu): **Send** a message (start from a template: test reminder, absence,
   homework, holiday, fees) to whole classes and/or chosen students, to the students, their
   guardians or both, optionally also by email. **Students & guardians** lists every student with
   their classes and guardians, flags those with **no guardian linked**, and lets you tick students
   and press **Notify selected**. **Sent** shows how many have read each message. Students and
-  parents see a bell with the unread count and a **Notifications** page.
+  parents see a bell with the unread count and a **Connect** page.
 - **Admission form:** Admissions → **Application form**: open or close the form, change the
   title, introduction and thank-you message, list the courses offered, switch the optional
   standard questions (date of birth, current school, message) and **add your own questions**
@@ -433,7 +447,7 @@ The platform administrator runs the platform, not one academy.
 | Testimonials | Section heading and each testimonial: what they said, name, who they are |
 | FAQs | Section heading and each question and answer |
 | Contact | Section heading, address lines, phones, emails, opening hours, map link, enquiry button |
-| Login page | Title, text, the names and descriptions of Student Login and Parent Login, help text, whether to show the Staff login link |
+| Login page | Title, text, the names and descriptions of Student Login and Parent Login, help text |
 | Footer | About text, copyright line (the year is added automatically), links |
 
 List entries can be added, removed and moved up or down. A section with no entries is hidden
@@ -542,7 +556,9 @@ deployment, upgrades, rollback, backups and restores are in [deployment.md](depl
 | Website | `cd welcome-web && npm test` | content rendering, phone menu, login page |
 | Contracts | `node infrastructure/scripts/sync-contracts.mjs --check` | every project has the same copy of the API contracts |
 
-On Windows, run Vitest from PowerShell.
+On Windows, run Vitest from PowerShell. Last full run (9 December 2026): API 25 unit and 151
+integration tests; admin 54, student 39, guardian 26, website 15; all passing. The checks to run
+before every commit are listed in [CONVENTIONS.md](CONVENTIONS.md).
 
 ---
 
@@ -554,7 +570,7 @@ On Windows, run Vitest from PowerShell.
 | "This is not a student account…" / "…not a parent account…" | The other login choice was picked. Choose the one matching the account. |
 | "An account already uses this email address" on the admission form | The parent already has an account: sign in with Parent Login, or apply with another email. |
 | "Online applications are not open" | `ADMISSIONS_ACADEMY_SLUG` is empty or names a suspended academy. |
-| Teacher cannot sign in on the website | Staff sign in on the administration portal ("Staff login" link). |
+| Teacher cannot sign in on the website | That is by design: staff sign in on the administration portal's own address (for example `admin.<domain>/login`). |
 | "This is not your portal" | Signed in to a portal that does not match the account's role. Follow the link to the right portal. |
 | "The server could not be reached" | The API is down. `docker compose ps`, then `docker compose logs api`. |
 | Website sign-in refused from a new address | Add the address to `CORS_ORIGINS` and set `PORTAL_URL_WELCOME`, then restart the API. |
@@ -585,6 +601,8 @@ On Windows, run Vitest from PowerShell.
 ## 17. Project layout
 
 ```text
+<portal>/src/pages/<feature>/  one folder per feature with an index.ts (see CONVENTIONS.md)
+<portal>/src/tests/            feature tests
 welcome-web/            the website and its login page
 admin-web/              administration portal (staff and platform administrator)
 student-web/            student portal
@@ -595,7 +613,9 @@ api/                    the API: routes, database schema and migrations, tests
 infrastructure/nginx/   production reverse proxy
 infrastructure/scripts/ contract sync, backup and restore
 storage/uploads/        uploaded files (not in git)
-docs/                   this guide, architecture, deployment, phase reports
+docs/                   this guide, conventions, next steps, architecture, deployment, phase reports
+  reference/            the original requirements and UI reference
+CLAUDE.md               short rules for AI assistants; points to docs/CONVENTIONS.md
 docker-compose.yml      development stack
 docker-compose.prod.yml production stack
 .env.example            every setting, with explanations
