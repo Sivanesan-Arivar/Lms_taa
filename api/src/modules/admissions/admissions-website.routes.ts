@@ -1,4 +1,6 @@
 // Public website routes: whether applications are open, and applying (which creates the parent's account).
+// Spam protection: a signed, timed form token, a hidden trap field, and a limit per address.
+import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -6,17 +8,21 @@ import type { Env } from '../../config/env.js';
 import { ERROR_CODES, admissionApplyRequestSchema } from '../../contracts/index.js';
 import { recordAudit } from '../../lib/audit.js';
 import { AppError } from '../../lib/errors.js';
+import type { Logger } from '../../lib/logger.js';
 import { hashPassword } from '../../lib/password.js';
 import { checkApplication, loadFormSettings } from './admission-form.service.js';
 import { createApplication } from './admissions.service.js';
+import { formTokens } from './form-token.js';
 
 interface Deps {
   prisma: PrismaClient;
-  env: Pick<Env, 'ADMISSIONS_ACADEMY_SLUG' | 'LOGIN_RATE_LIMIT_MAX'>;
+  env: Pick<Env, 'ADMISSIONS_ACADEMY_SLUG' | 'LOGIN_RATE_LIMIT_MAX' | 'ADMISSION_MIN_FILL_SECONDS'>;
+  logger?: Pick<Logger, 'warn'>;
 }
 
-export function admissionsWebsiteRoutes({ prisma, env }: Deps): Router {
+export function admissionsWebsiteRoutes({ prisma, env, logger }: Deps): Router {
   const router = Router();
+  const tokens = formTokens(env.ADMISSION_MIN_FILL_SECONDS * 1000);
 
   // Applying creates an account, so it is limited per address like signing in.
   const applyLimiter = rateLimit({
@@ -40,7 +46,9 @@ export function admissionsWebsiteRoutes({ prisma, env }: Deps): Router {
     const academy = await admissionsAcademy();
     const form = academy ? await loadFormSettings(prisma, academy.id) : null;
     res.set('Cache-Control', 'no-store');
-    res.json({ data: { open: academy !== null && form !== null && form.open, academyName: academy?.name ?? null, form } });
+    res.json({
+      data: { open: academy !== null && form !== null && form.open, academyName: academy?.name ?? null, form, formToken: tokens.issue() },
+    });
   });
 
   router.post('/admissions/apply', applyLimiter, async (req, res) => {
@@ -49,6 +57,13 @@ export function admissionsWebsiteRoutes({ prisma, env }: Deps): Router {
     const form = academy ? await loadFormSettings(prisma, academy.id) : null;
     if (!academy || !form?.open) {
       throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Online applications are not open. Please contact the academy.');
+    }
+    tokens.check(input.formToken);
+    if (input.website !== '') {
+      // A bot filled in the hidden field: answer as if it worked, and keep nothing.
+      logger?.warn({ ip: req.ip }, 'admission form spam trap triggered');
+      res.status(201).json({ data: { id: randomUUID() } });
+      return;
     }
     const answers = checkApplication(form, input);
     if (await prisma.user.findUnique({ where: { email: input.email } })) {

@@ -36,6 +36,9 @@ export function AdmissionPage({ content, navigate = (url) => window.location.ass
   const [stage, setStage] = useState<Stage>({ kind: 'form' });
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  // Spam protection: the token that comes with the form, and a trap field only bots fill in.
+  const [formToken, setFormToken] = useState<string | undefined>(undefined);
+  const [trap, setTrap] = useState('');
   const [form, setForm] = useState({
     studentName: '',
     dateOfBirth: '',
@@ -58,6 +61,7 @@ export function AdmissionPage({ content, navigate = (url) => window.location.ass
       .then(async (response) => {
         const info = admissionFormInfoResponseSchema.parse(await response.json()).data;
         setSettings(info.form ?? DEFAULT_ADMISSION_FORM);
+        setFormToken(info.formToken);
         setOpen(info.open);
       })
       .catch(() => {
@@ -93,6 +97,8 @@ export function AdmissionPage({ content, navigate = (url) => window.location.ass
       ...(settings.askCurrentSchool ? { currentSchool } : {}),
       ...(settings.askMessage ? { message } : {}),
       ...(Object.keys(sentAnswers).length > 0 ? { answers: sentAnswers } : {}),
+      ...(formToken ? { formToken } : {}),
+      website: trap,
     };
     try {
       const response = await fetch(`${apiUrl}/admissions/apply`, {
@@ -291,6 +297,14 @@ export function AdmissionPage({ content, navigate = (url) => window.location.ass
                 </span>
               </label>
             </Section>
+
+            {/* Spam trap: kept off screen and away from keyboards and screen readers; bots fill it in. */}
+            <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+              <label>
+                Website
+                <input type="text" name="website" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} />
+              </label>
+            </div>
 
             {error && (
               <p role="alert" className="rounded-lg bg-danger-soft px-3.5 py-2.5 text-sm text-danger">

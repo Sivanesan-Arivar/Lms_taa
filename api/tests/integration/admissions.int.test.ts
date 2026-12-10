@@ -10,6 +10,7 @@ import {
   type AdmissionApplyRequest,
 } from '../../src/contracts/index.js';
 import {
+  admissionFormToken,
   PORTAL_ORIGIN,
   createTestContext,
   resetDatabase,
@@ -46,8 +47,12 @@ const application = (overrides: Partial<AdmissionApplyRequest> = {}): AdmissionA
   ...overrides,
 });
 
-const apply = (body: object, app = ctx.app) =>
-  request(app).post('/api/v1/admissions/apply').set('Origin', WELCOME_ORIGIN).send(body);
+/** Sends an application the way the website does: with a fresh form token unless the body sets one. */
+const apply = async (body: object, app = ctx.app) =>
+  request(app)
+    .post('/api/v1/admissions/apply')
+    .set('Origin', WELCOME_ORIGIN)
+    .send({ formToken: await admissionFormToken(app), ...body });
 
 async function applied(overrides: Partial<AdmissionApplyRequest> = {}): Promise<string> {
   const response = await apply(application(overrides));
@@ -69,6 +74,38 @@ afterAll(async () => {
   await closed.close();
 });
 
+describe('spam protection', () => {
+  it('refuses an application without a genuine, unexpired form token, creating nothing', async () => {
+    const token = await admissionFormToken(ctx.app);
+    const [issuedAt, signature] = token.split('.');
+    for (const formToken of [undefined, '', 'nonsense', `${issuedAt}.forged`, `${Number(issuedAt) - 25 * 3_600_000}.${signature}`]) {
+      const body = { ...application(), formToken };
+      const response = await request(ctx.app).post('/api/v1/admissions/apply').set('Origin', WELCOME_ORIGIN).send(body);
+      expect(response.status).toBe(400);
+    }
+    expect(await ctx.prisma.user.count({ where: { email: 'ravi.parent@example.org' } })).toBe(0);
+  });
+
+  it('refuses a form sent faster than a person could fill it in', async () => {
+    const quick = createTestContext({ CORS_ORIGINS: ORIGINS, ADMISSIONS_ACADEMY_SLUG: 'north', ADMISSION_MIN_FILL_SECONDS: '60' });
+    try {
+      const response = await apply(application(), quick.app);
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toContain('very quick');
+      expect(await ctx.prisma.admissionApplication.count()).toBe(0);
+    } finally {
+      await quick.close();
+    }
+  });
+
+  it('answers a filled-in trap field as if it worked, and keeps nothing', async () => {
+    const response = await apply({ ...application(), website: 'http://spam.example' });
+    expect(response.status).toBe(201);
+    expect(await ctx.prisma.admissionApplication.count()).toBe(0);
+    expect(await ctx.prisma.user.count({ where: { email: 'ravi.parent@example.org' } })).toBe(0);
+  });
+});
+
 describe('applying on the website', () => {
   it('says whether applications are open, and for which academy', async () => {
     const open = await request(ctx.app).get('/api/v1/admissions/form');
@@ -76,10 +113,16 @@ describe('applying on the website', () => {
       open: true,
       academyName: 'north academy',
       form: DEFAULT_ADMISSION_FORM,
+      formToken: expect.any(String),
     });
 
     const shut = await request(closed.app).get('/api/v1/admissions/form');
-    expect(admissionFormInfoResponseSchema.parse(shut.body).data).toEqual({ open: false, academyName: null, form: null });
+    expect(admissionFormInfoResponseSchema.parse(shut.body).data).toEqual({
+      open: false,
+      academyName: null,
+      form: null,
+      formToken: expect.any(String),
+    });
     expect((await apply(application(), closed.app)).status).toBe(404);
   });
 

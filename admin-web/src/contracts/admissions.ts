@@ -58,6 +58,8 @@ export const admissionFormInfoSchema = z.object({
   academyName: z.string().nullable(),
   /** Null when no academy takes applications from the website. */
   form: admissionFormSettingsSchema.nullable(),
+  /** Spam protection: send back with the application. Valid for a day, and not at once. */
+  formToken: z.string(),
 });
 export const admissionFormInfoResponseSchema = dataEnvelope(admissionFormInfoSchema);
 
@@ -78,6 +80,10 @@ export const admissionApplyRequestSchema = z.object({
   answers: z.record(z.string().max(40), z.string().trim().max(MAX_FORM_ANSWER)).default({}),
   /** The parent agrees to be contacted about the application. */
   consent: z.literal(true, 'Please agree to be contacted about this application'),
+  /** The formToken from GET /admissions/form. Without a valid one the application is refused. */
+  formToken: z.string().max(200).optional(),
+  /** Spam trap: a field people never see. Anything in it marks the sender as a bot. */
+  website: z.string().max(500).default(''),
 });
 export type AdmissionApplyRequest = z.input<typeof admissionApplyRequestSchema>;
 

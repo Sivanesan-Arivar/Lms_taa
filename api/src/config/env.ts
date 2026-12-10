@@ -52,6 +52,8 @@ const envSchema = z
   PORTAL_URL_WELCOME: portalUrl('http://localhost:5170'),
   /** Short identifier of the academy that takes applications from the website. Unset: online applications are closed. */
   ADMISSIONS_ACADEMY_SLUG: optionalString,
+  /** Spam protection: the fewest seconds between opening the admission form and sending it. */
+  ADMISSION_MIN_FILL_SECONDS: z.coerce.number().int().min(0).max(600).default(3),
 
   // Outgoing mail. Without SMTP_URL no mail is sent.
   SMTP_URL: optionalString,

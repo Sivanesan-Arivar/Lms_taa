@@ -13,6 +13,7 @@ import {
 } from '../../src/contracts/index.js';
 import {
   PORTAL_ORIGIN,
+  admissionFormToken,
   assignTeacher,
   createTestContext,
   createUser,
@@ -168,7 +169,11 @@ describe('admission form set-up', () => {
     studentName: 'Kavya R', grade: 'Class 11', programme: 'NEET', parentName: 'Ravi K', email: 'ravi@example.org',
     phone: '98765 43210', password: 'a parent password for the test', consent: true, ...extra,
   });
-  const apply = (body: object) => request(ctx.app).post('/api/v1/admissions/apply').set('Origin', WELCOME_ORIGIN).send(body);
+  const apply = async (body: object) =>
+    request(ctx.app)
+      .post('/api/v1/admissions/apply')
+      .set('Origin', WELCOME_ORIGIN)
+      .send({ formToken: await admissionFormToken(ctx.app), ...body });
 
   it('is edited by the administrator and shown to the website, which then checks answers', async () => {
     expect((await admin.get('/admissions/form/settings')).body.data).toEqual(DEFAULT_ADMISSION_FORM);

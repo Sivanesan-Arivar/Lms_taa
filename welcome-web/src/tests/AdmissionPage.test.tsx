@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ADMISSION_FORM, defaultSiteContent, type AdmissionFormSettings } from '../contracts';
 import { AdmissionPage } from '../pages/admission/AdmissionPage';
@@ -18,7 +18,7 @@ function stub(
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input);
-    if (url.endsWith('/admissions/form')) return json({ data: { open: true, academyName: 'TAA', form } });
+    if (url.endsWith('/admissions/form')) return json({ data: { open: true, academyName: 'TAA', form, formToken: 'form-token-1' } });
     if (url.endsWith('/admissions/apply')) return apply();
     if (url.endsWith('/auth/login')) return login();
     throw new TypeError('offline');
@@ -43,6 +43,20 @@ describe('Admission', () => {
   it('is offered on the login page', () => {
     render(<LoginPage content={defaultSiteContent} />);
     expect(screen.getByRole('link', { name: 'New student? Apply for admission' })).toHaveAttribute('href', '/admission');
+  });
+
+  it('sends the spam-protection token with an empty trap field, which people never see', async () => {
+    const fetchMock = stub(() => json({ data: { id: 'a1' } }, 201));
+    render(<AdmissionPage content={defaultSiteContent} navigate={vi.fn()} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.queryByRole('textbox', { name: 'Website' })).toBeNull();
+
+    fill();
+    fireEvent.submit(screen.getByRole('form', { name: 'Admission application' }));
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/admissions/apply'))).toBe(true));
+    const applyCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/admissions/apply'));
+    expect(JSON.parse(String(applyCall?.[1]?.body))).toMatchObject({ formToken: 'form-token-1', website: '' });
   });
 
   it('sends the application, signs the parent in and opens their portal', async () => {
@@ -89,7 +103,7 @@ describe('Admission', () => {
   });
 
   it('says so when online applications are closed', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ data: { open: false, academyName: null, form: null } })));
+    vi.stubGlobal('fetch', vi.fn(async () => json({ data: { open: false, academyName: null, form: null, formToken: 'form-token-1' } })));
     render(<AdmissionPage content={defaultSiteContent} />);
     expect(await screen.findByText(/Online applications are not open/)).toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();

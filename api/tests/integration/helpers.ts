@@ -41,6 +41,8 @@ export function createTestContext(overrides: Record<string, string> = {}): TestC
     // High enough that only the rate-limit test, which lowers it, is ever limited.
     LOGIN_RATE_LIMIT_MAX: '1000',
     API_RATE_LIMIT_PER_MINUTE: '100000',
+    // Tests send the admission form at once; the spam tests set their own minimum.
+    ADMISSION_MIN_FILL_SECONDS: '0',
     UPLOAD_DIR: path.join(tmpdir(), 'lms-test-uploads'),
     ...overrides,
   });
@@ -127,6 +129,12 @@ export interface SignedIn {
   del: (path: string) => request.Test;
   /** The raw agent, for requests that deliberately omit the CSRF token. */
   agent: ReturnType<typeof request.agent>;
+}
+
+/** A fresh admission form token, as the website gets it with the form. */
+export async function admissionFormToken(app: Express): Promise<string> {
+  const response = await request(app).get('/api/v1/admissions/form');
+  return (response.body as { data: { formToken: string } }).data.formToken;
 }
 
 /** Signs in the way a portal does: cookie jar, Origin header and CSRF token. */
