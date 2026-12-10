@@ -6,7 +6,45 @@ A multi-tenant learning management system for Thamarai Achievers Academy, built 
 
 - **Installing it?** Follow [Installation](#installation) below.
 - **[docs.md](docs.md)**: running a second, separate Docker stack (`lms2`), the addresses and demo accounts, and how the system administrator manages academies and their administrators.
-- **[doc2.md](doc2.md)**: step-by-step walkthrough with screenshots for an academy administrator: sign in, create teachers, students and parents, link a parent to a child, set up the academic year and subjects, and build a class.
+- **[doc2.md](doc2.md)**: step-by-step walkthrough with screenshots for an academy administrator: sign in, create teachers, students and parents, link a parent to a child, set up the academic year and subjects, build a class, and mark exams and homework.
+- **Reviewing the latest changes?** Follow [Review steps](#review-steps) below.
+
+## Review steps
+
+What changed in this round, and how to check each part yourself in about 20 minutes. Start
+from a fresh install ([Installation](#installation), steps 1 to 5, with `--demo`), so the only
+academy is **Thamarai Achievers Academy**.
+
+**What changed**
+
+| Area | Change |
+|---|---|
+| System administrator | Can add an administrator to an existing academy, sees each academy's administrators (avatars, count, full list), and lands on Academies (no Dashboard). |
+| Forms | When the server refuses a form, the message names the problem (for example "Password must be at least 12 characters") instead of "Request validation failed". |
+| Academy creation | If the first administrator cannot be added, the academy is not left behind half-created. |
+| Demo data | The seed creates only Thamarai Achievers Academy; South Academy is gone. |
+| Bug fix | Opening **Teachers** on a class with no teachers no longer shows "Something went wrong". |
+
+**Steps** (✓ = what you should see)
+
+| # | Sign in as | Do this | ✓ |
+|---|---|---|---|
+| 1 | System administrator (`SEED_ADMIN_EMAIL`) at http://localhost:5173 | Sign in | You land on **Academies**; the menu has Academies, Website, My Account (no Dashboard). The only academy is Thamarai. |
+| 2 | System administrator | **Add administrator** on Thamarai's row; try a password of 5 characters first | The form is not sent: the password field asks for at least 12 characters. |
+| 3 | System administrator | Enter a full name, a new email and a password of 12+ characters; **Add administrator** | The window closes and the *Administrators* column shows **2 administrators**; clicking it lists both with name, email and status. |
+| 4 | The new academy administrator | Sign in at http://localhost:5173; **Users** → **Add user** three times: a teacher (no password), a student and a guardian (with passwords) | Each appears in the list as *Active*. The teacher's invitation email is in Mailpit (http://localhost:8025). |
+| 5 | Academy administrator | **Users** → **Link guardian to student** (relationship: Mother) | The link is listed under *Guardian links*. |
+| 6 | Academy administrator | **Academic Setup**: add academic year `2026/27` (with dates) and subject `Mathematics` | Both are listed. |
+| 7 | Academy administrator | **Classes** → **Add class** `Grade 10 A`; **Students** → add the student; **Teachers** → assign the teacher | The Teachers window opens without an error ("No teacher assigned yet"); afterwards the row shows 1 student and the teacher's name. |
+| 8 | Academy administrator | **Question Bank**: one multiple-choice and one written question; **Assessments**: a quiz with both for Grade 10 A, **Publish**. **Assignments**: a homework for Grade 10 A, **Publish**. | Both are listed as published. |
+| 9 | The student, at http://localhost:5170 → **Student Login** | Take the quiz and hand it in; hand in the homework | The quiz shows *Handed in · waiting for marks*. |
+| 10 | Academy administrator | **Marking** → **Start marking**: give the written answer marks, **Save marks**; then mark the homework with points and feedback | The total appears (for example 6 / 6); the page ends with "Nothing is waiting to be marked". |
+| 11 | The student, then the guardian (http://localhost:5170 → **Parent Login**) | Open results and homework | Both see the same marks and the homework feedback. |
+
+Screenshots of steps 4 to 10 are in [doc2.md](doc2.md). Automated checks: `cd api && npm test`,
+`npm run test:integration` (needs `TEST_DATABASE_URL`), and `npm test` in `admin-web`,
+`student-web` and `guardian-web`. At the time of writing: 25 API unit tests, 181 integration
+tests and 144 portal tests, all passing.
 
 | Folder | What it is | Docker service | Local URL |
 |---|---|---|---|
