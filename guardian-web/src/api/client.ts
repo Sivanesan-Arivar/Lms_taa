@@ -1,4 +1,4 @@
-import { apiErrorSchema } from '../contracts';
+import { apiErrorSchema, type ApiErrorBody } from '../contracts';
 
 const API_BASE = `${(import.meta.env.VITE_API_URL ?? 'http://localhost:4000').replace(/\/+$/, '')}/api/v1`;
 
@@ -12,6 +12,13 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/** The server's message, followed by what is wrong with each field when it says. */
+function errorMessage(body: ApiErrorBody): string {
+  const details = body.error.details ?? [];
+  if (details.length === 0) return body.error.message;
+  return details.map((detail) => detail.message).join('. ');
 }
 
 interface Parser<T> {
@@ -73,7 +80,7 @@ async function send<T>(
     throw new ApiError(
       response.status,
       parsed.success ? parsed.data.error.code : 'UNKNOWN_ERROR',
-      parsed.success ? parsed.data.error.message : `Request failed with status ${response.status}`,
+      parsed.success ? errorMessage(parsed.data) : `Request failed with status ${response.status}`,
     );
   }
 
@@ -139,7 +146,7 @@ export function apiUpload<T>(
           new ApiError(
             request.status,
             parsed.success ? parsed.data.error.code : 'UNKNOWN_ERROR',
-            parsed.success ? parsed.data.error.message : `Request failed with status ${request.status}`,
+            parsed.success ? errorMessage(parsed.data) : `Request failed with status ${request.status}`,
           ),
         );
         return;

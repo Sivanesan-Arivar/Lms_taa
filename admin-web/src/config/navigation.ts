@@ -44,7 +44,8 @@ export interface NavGroup {
 export const navigation: NavGroup[] = [
   {
     title: 'Overview',
-    items: [{ label: 'Dashboard', path: '/', icon: LayoutDashboard, audience: 'everyone' }],
+    // Academy members only: a system administrator's home is Academies.
+    items: [{ label: 'Dashboard', path: '/', icon: LayoutDashboard }],
   },
   {
     title: 'Organisation',

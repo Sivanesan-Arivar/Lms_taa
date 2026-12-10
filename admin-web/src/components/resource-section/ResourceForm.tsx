@@ -44,6 +44,7 @@ export function ResourceForm(props: {
                 <input
                   type={field.type ?? 'text'}
                   required={!field.optional}
+                  minLength={field.minLength}
                   autoComplete={field.type === 'password' ? 'new-password' : 'off'}
                   value={values[field.name] ?? ''}
                   onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}

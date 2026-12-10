@@ -23,7 +23,14 @@ import { NotificationsPage } from './pages/notifications';
 import { TimetablePage } from './pages/timetable';
 import { WebsitePage } from './pages/website';
 import { RequireSession } from './session/RequireSession';
-import { SessionProvider } from './session/SessionProvider';
+import { SessionProvider, useSession } from './session/SessionProvider';
+
+/** The dashboard for academy members; a system administrator outside any academy goes to Academies. */
+function HomePage() {
+  const session = useSession();
+  if (session.user.isSystemAdmin && !session.activeMembershipId) return <Navigate to="/academies" replace />;
+  return <DashboardPage />;
+}
 
 export function App() {
   return (
@@ -35,7 +42,7 @@ export function App() {
 
         <Route element={<RequireSession />}>
           <Route element={<AppShell />}>
-            <Route index element={<DashboardPage />} />
+            <Route index element={<HomePage />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="admissions" element={<AdmissionsPage />} />
             <Route path="admissions/form" element={<AdmissionFormEditor />} />

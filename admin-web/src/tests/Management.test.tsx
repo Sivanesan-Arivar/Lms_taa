@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -43,7 +43,7 @@ describe('Administration menu by role', () => {
   });
 
   it('gives a system administrator without an academy only the platform sections', () => {
-    expect(labels(sessionAs(null, true))).toEqual(['Dashboard', 'Academies', 'Website', 'My Account']);
+    expect(labels(sessionAs(null, true))).toEqual(['Academies', 'Website', 'My Account']);
   });
 });
 
@@ -129,5 +129,96 @@ describe('Academic setup', () => {
     expect(await screen.findByText('Mathematics')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add subject' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit|Delete/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Academies', () => {
+  const thamarai = { id: '929dcac5-889e-481b-ae80-99df7815b0c7', name: 'Thamarai Achievers Academy', slug: 'thamarai', status: 'ACTIVE' };
+
+  function stub() {
+    const admins = [{ id: 'm1', userId: 'u1', email: 'admin@thamarai.example', fullName: 'First Head', role: 'ACADEMY_ADMIN', status: 'ACTIVE', createdAt: '2026-12-01T00:00:00.000Z' }];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/auth/me')) return json({ data: sessionAs(null, true) });
+      if (method === 'GET' && url.includes('/academies?')) {
+        return json({ data: [thamarai], meta: { page: 1, pageSize: 100, total: 1 } });
+      }
+      if (method === 'GET' && url.includes(`/academies/${thamarai.id}/admins?`)) {
+        return json({ data: admins, meta: { page: 1, pageSize: 100, total: admins.length } });
+      }
+      if (method === 'POST' && url.endsWith(`/academies/${thamarai.id}/admins`)) {
+        const body = JSON.parse(String(init?.body)) as { email: string };
+        if (body.email === 'taken@thamarai.example') {
+          return json(
+            {
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Request validation failed',
+                details: [{ path: 'email', message: 'Invalid email address' }],
+              },
+            },
+            400,
+          );
+        }
+        const created = { id: 'm9', userId: 'u9', email: body.email, fullName: 'New Head', role: 'ACADEMY_ADMIN', status: 'ACTIVE', createdAt: '2026-12-10T00:00:00.000Z' };
+        admins.push(created);
+        return json({ data: created }, 201);
+      }
+      throw new TypeError('offline');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  function renderAcademies() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/academies']}>
+          <App />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  function fill(form: HTMLElement, email: string) {
+    fireEvent.change(within(form).getByLabelText(/Full name/), { target: { value: 'New Head' } });
+    fireEvent.change(within(form).getByLabelText(/Email/), { target: { value: email } });
+    fireEvent.change(within(form).getByLabelText(/Password/), { target: { value: 'a-long-enough-password' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add administrator' }));
+  }
+
+  it('adds an administrator to an existing academy and shows why the server refused one', async () => {
+    const fetchMock = stub();
+    renderAcademies();
+
+    // One line in the table; the full list opens in a window.
+    fireEvent.click(await screen.findByRole('button', { name: 'View 1 administrator of Thamarai Achievers Academy' }));
+    expect(screen.getByRole('list', { name: 'Administrators of Thamarai Achievers Academy' })).toHaveTextContent(
+      'First Headadmin@thamarai.example',
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add administrator to Thamarai Achievers Academy' }));
+    const form = screen.getByRole('form', { name: 'Add administrator' });
+    expect(within(form).getByLabelText(/Password/)).toHaveAttribute('minlength', '12');
+
+    fill(form, 'taken@thamarai.example');
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Invalid email address');
+
+    fill(form, 'head@thamarai.example');
+    // Saved: the window closes (the confirmation toast is mounted outside App).
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Add administrator' })).not.toBeInTheDocument());
+    // ...and the new administrator is listed straight away.
+    fireEvent.click(await screen.findByRole('button', { name: 'View 2 administrators of Thamarai Achievers Academy' }));
+    expect(screen.getByRole('list', { name: 'Administrators of Thamarai Achievers Academy' })).toHaveTextContent(
+      'New Headhead@thamarai.example',
+    );
+    const sent = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').at(-1);
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
+      fullName: 'New Head',
+      email: 'head@thamarai.example',
+      password: 'a-long-enough-password',
+    });
   });
 });

@@ -8,6 +8,8 @@ export interface Field {
   options?: { value: string; label: string }[];
   optional?: boolean;
   hint?: string;
+  /** Shortest accepted text, checked by the browser before anything is sent. */
+  minLength?: number;
 }
 
 export interface Column<T> {
