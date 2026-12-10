@@ -1,4 +1,5 @@
 // Staff routes for homework: assignments, their pictures, the hand-ins and marking them.
+// A teacher works only with homework for their own classes (or not yet set for a class).
 import type { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -25,7 +26,7 @@ import {
   toSubmission,
   ungraded,
 } from './assignments.service.js';
-import { checkClasses } from './class-checks.js';
+import { classWorkReached, mergeClassChoice, requireReachedClasses, studentsReached } from '../shared/reach.js';
 import { IMAGE_RULES } from './homework-uploads.js';
 
 interface Deps {
@@ -39,16 +40,19 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
   const { scope, audit } = tenantTools(prisma);
 
   router.get('/assignments', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { page, pageSize } = paginationQuerySchema.parse(req.query);
+    const where = classWorkReached(auth);
     const [rows, total] = await Promise.all([
       db.assignment.findMany({
+        where,
         orderBy: [{ dueAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: assignmentInclude,
       }),
-      db.assignment.count(),
+      db.assignment.count({ where }),
     ]);
     const counts = await ungraded(db, rows.map((row) => row.id));
     res.json({
@@ -62,7 +66,7 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
     const input = assignmentInputSchema.parse(req.body);
     const db = scope(auth);
     const academyId = auth.membership.academyId;
-    if (input.classIds) await checkClasses(db, input.classIds);
+    if (input.classIds) await requireReachedClasses(db, auth, input.classIds);
     const created = await db.assignment.create({
       data: {
         academyId,
@@ -78,9 +82,10 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
   });
 
   router.get('/assignments/:id', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
-    res.json({ data: await present(db, await loadAssignment(db, id)) });
+    res.json({ data: await present(db, await loadAssignment(db, id, classWorkReached(auth))) });
   });
 
   router.patch('/assignments/:id', async (req, res) => {
@@ -88,7 +93,7 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
     const { id } = idParam.parse(req.params);
     const input = assignmentUpdateSchema.parse(req.body);
     const db = scope(auth);
-    const existing = await loadAssignment(db, id);
+    const existing = await loadAssignment(db, id, classWorkReached(auth));
 
     if (input.maxPoints !== undefined && input.maxPoints !== existing.maxPoints) {
       const highest = await db.submission.aggregate({ where: { assignmentId: id }, _max: { points: true } });
@@ -96,7 +101,11 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
         throw conflict('A mark already given is higher than the new maximum');
       }
     }
-    if (input.classIds) await setAssignmentClasses(db, auth.membership.academyId, id, input.classIds);
+    if (input.classIds) {
+      const linked = existing.classes.map((link) => link.classGroupId);
+      const classIds = await mergeClassChoice(db, auth, linked, input.classIds);
+      await setAssignmentClasses(db, auth.membership.academyId, id, classIds);
+    }
     await db.assignment.updateMany({
       where: { id },
       data: {
@@ -115,7 +124,7 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
     const auth = requireRole(req, ...STAFF);
     const { id } = idParam.parse(req.params);
     const db = scope(auth);
-    const existing = await loadAssignment(db, id);
+    const existing = await loadAssignment(db, id, classWorkReached(auth));
     if (existing._count.submissions > 0) throw conflict('Students have already handed in work for this assignment');
     await db.assignment.deleteMany({ where: { id } });
     await audit(req, auth, 'assignment.deleted', 'Assignment', id);
@@ -123,11 +132,12 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
   });
 
   router.get('/assignments/:id/submissions', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
-    await loadAssignment(db, id);
+    await loadAssignment(db, id, classWorkReached(auth));
     const rows = await db.submission.findMany({
-      where: { assignmentId: id },
+      where: { assignmentId: id, student: studentsReached(auth) },
       orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
       include: submissionInclude,
     });
@@ -139,7 +149,7 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
     const { id } = idParam.parse(req.params);
     const input = gradeSubmissionRequestSchema.parse(req.body);
     const db = scope(auth);
-    const row = await db.submission.findFirst({ where: { id }, include: submissionInclude });
+    const row = await db.submission.findFirst({ where: { id, student: studentsReached(auth) }, include: submissionInclude });
     if (!row) throw notFound('Submission');
     if (input.points > row.assignment.maxPoints) {
       throw invalid(`This assignment is worth at most ${row.assignment.maxPoints} points`);
@@ -158,7 +168,7 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
     const auth = requireRole(req, ...STAFF);
     const { id } = idParam.parse(req.params);
     const db = scope(auth);
-    await loadAssignment(db, id);
+    await loadAssignment(db, id, classWorkReached(auth));
     if ((await db.assignmentImage.count({ where: { assignmentId: id } })) >= MAX_HOMEWORK_IMAGES) {
       throw invalid(`At most ${MAX_HOMEWORK_IMAGES} images on one assignment`);
     }
@@ -178,7 +188,9 @@ export function assignmentRoutes({ prisma, storage, env }: Deps): Router {
     const auth = requireRole(req, ...STAFF);
     const { id, imageId } = z.object({ id: z.uuid(), imageId: z.uuid() }).parse(req.params);
     const db = scope(auth);
-    const image = await db.assignmentImage.findFirst({ where: { id: imageId, assignmentId: id } });
+    const image = await db.assignmentImage.findFirst({
+      where: { id: imageId, assignmentId: id, assignment: classWorkReached(auth) },
+    });
     if (!image) throw notFound('Image');
     await db.assignmentImage.deleteMany({ where: { id: imageId } });
     await storage.remove(auth.membership.academyId, image.storedName);

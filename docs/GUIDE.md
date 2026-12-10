@@ -371,9 +371,19 @@ Course and assessment pages show a short checklist ("Add a lesson", "Upload a vi
   old "Teacher Login" links forward there.
 - **Class teachers:** Classes → **Teachers** on a class: the academy administrator assigns teachers
   (added under Users) to each class. The Teachers column shows who teaches what.
+- **Who sees what:** only **academy administrators** see the whole academy. A **teacher sees only
+  the classes they are assigned to** and the students in them: class lists and registers,
+  attendance, homework and exams set for those classes (or not yet set for any class), results,
+  the marking queue, doubts, weak topics, reports, the timetable, the calendar, study material
+  (academy-wide items plus their classes'), and Connect (directory and recipients). Anything else
+  answers "not found". A teacher with no class assigned sees no students, so **assign teachers to
+  classes before they start**. Courses, lessons and the question bank stay shared by all staff.
+  When a teacher changes the classes of homework or an exam that another teacher's class also
+  uses, that other class stays on it.
 - **Connect** (menu): **Send** a message (start from a template: test reminder, absence,
   homework, holiday, fees) to whole classes and/or chosen students, to the students, their
-  guardians or both, optionally also by email. **Students & guardians** lists every student with
+  guardians or both, optionally also by email. **Students & guardians** lists the students you can
+  reach (a teacher: those of their own classes) with
   their classes and guardians, flags those with **no guardian linked**, and lets you tick students
   and press **Notify selected**. **Sent** shows how many have read each message. Students and
   parents see a bell with the unread count and a **Connect** page.

@@ -1,4 +1,5 @@
 // Staff routes for finished work: class results, the attempts list, one attempt and hand marking.
+// A teacher sees the attempts of students in their own classes only.
 import type { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { gradeAttemptRequestSchema, type AttemptSummary } from '../../contracts/index.js';
@@ -8,6 +9,7 @@ import { conflict, invalid, notFound } from '../shared/errors.js';
 import { iso } from '../shared/format.js';
 import { loadAssessment } from './assessments.service.js';
 import { attemptInclude, closeExpired, loadAttempt, present, settleScore } from './attempts.service.js';
+import { classWorkReached, studentsReached } from '../shared/reach.js';
 import { buildResults } from './results.service.js';
 
 export function attemptReviewRoutes({ prisma }: { prisma: PrismaClient }): Router {
@@ -16,12 +18,13 @@ export function attemptReviewRoutes({ prisma }: { prisma: PrismaClient }): Route
 
   /** The class's results: rank list with section scores, and topic accuracy across everyone. */
   router.get('/assessments/:id/results', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
-    const assessment = await loadAssessment(db, id);
+    const assessment = await loadAssessment(db, id, classWorkReached(auth));
     await closeExpired(db, { assessmentId: id });
     const rows = await db.attempt.findMany({
-      where: { assessmentId: id, status: { not: 'IN_PROGRESS' } },
+      where: { assessmentId: id, status: { not: 'IN_PROGRESS' }, student: studentsReached(auth) },
       include: attemptInclude,
       orderBy: [{ score: { sort: 'desc', nulls: 'last' } }, { submittedAt: 'asc' }, { id: 'asc' }],
     });
@@ -29,12 +32,13 @@ export function attemptReviewRoutes({ prisma }: { prisma: PrismaClient }): Route
   });
 
   router.get('/assessments/:id/attempts', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
-    await loadAssessment(db, id);
+    await loadAssessment(db, id, classWorkReached(auth));
     await closeExpired(db, { assessmentId: id });
     const rows = await db.attempt.findMany({
-      where: { assessmentId: id },
+      where: { assessmentId: id, student: studentsReached(auth) },
       orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
       include: { student: { include: { user: true } } },
     });
@@ -51,10 +55,11 @@ export function attemptReviewRoutes({ prisma }: { prisma: PrismaClient }): Route
   });
 
   router.get('/attempts/:id', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
     await closeExpired(db, { id });
-    res.json({ data: await present(db, await loadAttempt(db, id), true) });
+    res.json({ data: await present(db, await loadAttempt(db, id, { student: studentsReached(auth) }), true) });
   });
 
   /** A teacher's marks for written answers. Choice questions are marked by the system only. */
@@ -64,7 +69,7 @@ export function attemptReviewRoutes({ prisma }: { prisma: PrismaClient }): Route
     const input = gradeAttemptRequestSchema.parse(req.body);
     const db = scope(auth);
     await closeExpired(db, { id });
-    const row = await loadAttempt(db, id);
+    const row = await loadAttempt(db, id, { student: studentsReached(auth) });
     if (row.status === 'IN_PROGRESS') throw conflict('This attempt has not been handed in yet');
 
     const links = new Map(row.assessment.questions.map((link) => [link.questionId, link]));

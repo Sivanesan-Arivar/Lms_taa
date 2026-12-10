@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { markingQueueResponseSchema } from '../../src/contracts/index.js';
 import {
+  assignTeacher,
   PORTAL_ORIGIN,
   createTestContext,
   resetDatabase,
@@ -69,6 +70,7 @@ describe('marking queue', () => {
     const student = await signIn(ctx.app, seed.north.members.STUDENT.email);
     const year = await admin.post('/academic-years', { name: '2026/27', startsOn: '2026-06-01', endsOn: '2027-03-31' });
     const classId = (await admin.post('/classes', { academicYearId: year.body.data.id, name: '7A' })).body.data.id as string;
+    await assignTeacher(admin, seed.north, classId);
     await admin.post(`/classes/${classId}/students`, { membershipId: seed.north.members.STUDENT.membershipId });
 
     // A written answer waiting to be marked.

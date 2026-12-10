@@ -14,6 +14,7 @@ export async function calendarFor(
   db: TenantClient,
   range: { from: Date; to: Date },
   studentMembershipId?: string,
+  staffReach: { events: Prisma.CalendarEventWhereInput; work: object } = { events: {}, work: {} },
 ): Promise<CalendarItem[]> {
   const within = { gte: range.from, lt: range.to };
   const classIds = studentMembershipId ? await classIdsOf(db, studentMembershipId) : null;
@@ -24,12 +25,12 @@ export async function calendarFor(
     db.calendarEvent.findMany({
       where: {
         startsAt: within,
-        ...(classIds ? { OR: [{ classGroupId: null }, { classGroupId: { in: classIds } }] } : {}),
+        ...(classIds ? { OR: [{ classGroupId: null }, { classGroupId: { in: classIds } }] } : staffReach.events),
       },
       include: { classGroup: true },
     }),
-    db.assignment.findMany({ where: { dueAt: within, ...publishedOnly, ...forClasses } }),
-    db.assessment.findMany({ where: { opensAt: within, ...publishedOnly, ...forClasses } }),
+    db.assignment.findMany({ where: { dueAt: within, ...publishedOnly, ...forClasses, ...(classIds ? {} : staffReach.work) } }),
+    db.assessment.findMany({ where: { opensAt: within, ...publishedOnly, ...forClasses, ...(classIds ? {} : staffReach.work) } }),
   ]);
 
   const items: CalendarItem[] = [

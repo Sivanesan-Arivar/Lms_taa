@@ -5,6 +5,7 @@ import { sendStoredFile, type Storage } from '../../lib/storage.js';
 import { requireRole } from '../../middleware/auth.js';
 import { STAFF, idParam, tenantTools } from '../shared/access.js';
 import { notFound } from '../shared/errors.js';
+import { classWorkReached, studentsReached } from '../shared/reach.js';
 import { assignmentVisibleTo } from './assignments.service.js';
 
 export function homeworkFileRoutes({ prisma, storage }: { prisma: PrismaClient; storage: Storage }): Router {
@@ -16,7 +17,10 @@ export function homeworkFileRoutes({ prisma, storage }: { prisma: PrismaClient; 
     const auth = requireRole(req, ...STAFF, 'STUDENT');
     const { id } = idParam.parse(req.params);
     const row = await scope(auth).submission.findFirst({
-      where: { id, ...(auth.membership.role === 'STUDENT' ? { studentMembershipId: auth.membership.id } : {}) },
+      where: {
+        id,
+        ...(auth.membership.role === 'STUDENT' ? { studentMembershipId: auth.membership.id } : { student: studentsReached(auth) }),
+      },
     });
     if (!row?.fileStoredName || !row.fileMimeType || !row.fileOriginalName) throw notFound('File');
     try {
@@ -39,12 +43,12 @@ export function homeworkFileRoutes({ prisma, storage }: { prisma: PrismaClient; 
     const db = scope(auth);
     const student = auth.membership.role === 'STUDENT' ? auth.membership.id : null;
     const onAssignment = await db.assignmentImage.findFirst({
-      where: { id, ...(student ? { assignment: assignmentVisibleTo(student) } : {}) },
+      where: { id, assignment: student ? assignmentVisibleTo(student) : classWorkReached(auth) },
     });
     const image =
       onAssignment ??
       (await db.submissionImage.findFirst({
-        where: { id, ...(student ? { submission: { studentMembershipId: student } } : {}) },
+        where: { id, submission: student ? { studentMembershipId: student } : { student: studentsReached(auth) } },
       }));
     if (!image) throw notFound('Image');
     try {

@@ -14,6 +14,12 @@ export interface Audience {
   toGuardians: boolean;
 }
 
+/** The classes and students the sender may reach (a teacher: their own classes only). */
+export interface Reach {
+  classes: Prisma.ClassGroupWhereInput;
+  students: Prisma.AcademyMembershipWhereInput;
+}
+
 export interface Recipient {
   membershipId: string;
   studentMembershipId: string;
@@ -24,21 +30,30 @@ export interface Recipient {
 /**
  * Every active student of the chosen classes plus the chosen students, then (if wanted) the
  * students themselves and their linked guardians. A guardian of several students in the
- * audience gets one copy, about the first of them. Unknown classes or students are refused.
+ * audience gets one copy, about the first of them. Unknown classes or students, and ones the
+ * sender may not reach, are refused.
  */
-export async function resolveAudience(db: TenantClient, audience: Audience) {
+export async function resolveAudience(db: TenantClient, audience: Audience, reach: Reach) {
   const classIds = [...new Set(audience.classIds)];
-  if (classIds.length > 0 && (await db.classGroup.count({ where: { id: { in: classIds } } })) !== classIds.length) {
+  if (
+    classIds.length > 0 &&
+    (await db.classGroup.count({ where: { AND: [{ id: { in: classIds } }, reach.classes] } })) !== classIds.length
+  ) {
     throw notFound('Class');
   }
   const chosen = [...new Set(audience.studentIds)];
   const students = await db.academyMembership.findMany({
     where: {
-      role: 'STUDENT',
-      status: 'ACTIVE',
-      OR: [
-        ...(chosen.length > 0 ? [{ id: { in: chosen } }] : []),
-        ...(classIds.length > 0 ? [{ classes: { some: { classGroupId: { in: classIds } } } }] : []),
+      AND: [
+        {
+          role: 'STUDENT',
+          status: 'ACTIVE',
+          OR: [
+            ...(chosen.length > 0 ? [{ id: { in: chosen } }] : []),
+            ...(classIds.length > 0 ? [{ classes: { some: { classGroupId: { in: classIds } } } }] : []),
+          ],
+        },
+        reach.students,
       ],
     },
     include: { user: true },

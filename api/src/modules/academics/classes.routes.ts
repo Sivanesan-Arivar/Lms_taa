@@ -1,4 +1,4 @@
-// Classes and the students in each: teachers read them; administrators manage them.
+// Classes and the students in each: teachers read their own classes; administrators manage all.
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import { requireRole } from '../../middleware/auth.js';
 import { STAFF, idParam, tenantTools } from '../shared/access.js';
 import { notFound } from '../shared/errors.js';
 import { toPerson } from '../shared/format.js';
+import { classesReached, requireReachedClass } from '../shared/reach.js';
 import { READERS, memberWithRole, paging, write, yearMustExist } from './academics.helpers.js';
 
 const classInclude = {
@@ -56,8 +57,9 @@ export function classRoutes({ prisma }: { prisma: PrismaClient }): Router {
     const db = scope(auth);
     const { page, pageSize, skip, take } = paging(req);
     const { mine } = classListQuerySchema.parse(req.query);
+    // A teacher sees only the classes they are assigned to; an administrator every class.
     const where: Prisma.ClassGroupWhereInput =
-      mine === 'true' ? { teachers: { some: { teacherMembershipId: auth.membership.id } } } : {};
+      mine === 'true' ? { teachers: { some: { teacherMembershipId: auth.membership.id } } } : classesReached(auth);
     const [rows, total] = await Promise.all([
       db.classGroup.findMany({ where, include: classInclude, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip, take }),
       db.classGroup.count({ where }),
@@ -107,9 +109,10 @@ export function classRoutes({ prisma }: { prisma: PrismaClient }): Router {
 
   // ------------------------------------------------------------------ class students
   router.get('/classes/:id/students', async (req, res) => {
-    const db = scope(requireRole(req, ...READERS));
+    const auth = requireRole(req, ...READERS);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
-    await classMustExist(db, id);
+    await requireReachedClass(db, auth, id);
     const { page, pageSize, skip, take } = paging(req);
     const [rows, total] = await Promise.all([
       db.classStudent.findMany({
@@ -155,9 +158,10 @@ export function classRoutes({ prisma }: { prisma: PrismaClient }): Router {
 
   // ------------------------------------------------------------------ class teachers
   router.get('/classes/:id/teachers', async (req, res) => {
-    const db = scope(requireRole(req, ...READERS));
+    const auth = requireRole(req, ...READERS);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
-    await classMustExist(db, id);
+    await requireReachedClass(db, auth, id);
     const rows = await db.classTeacher.findMany({
       where: { classGroupId: id },
       include: { teacher: { include: { user: true } } },

@@ -6,6 +6,7 @@ import { practiceAnswerRequestSchema, practiceSessionRequestSchema } from '../..
 import { requireRole } from '../../middleware/auth.js';
 import { STAFF, idParam, tenantTools } from '../shared/access.js';
 import { invalid, notFound } from '../shared/errors.js';
+import { requireReachedStudent } from '../shared/reach.js';
 import { practiceCatalog, pickPracticeQuestions, practisable, topicFilter, weakTopicsOf } from './practice.service.js';
 import { outcomeOf } from './scoring.js';
 import { asIds, asOptions } from './stored-values.js';
@@ -92,9 +93,10 @@ export function practiceRoutes({ prisma }: { prisma: PrismaClient }): Router {
   });
 
   router.get('/students/:id/weak-topics', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
-    if (!(await db.academyMembership.findFirst({ where: { id, role: 'STUDENT' } }))) throw notFound('Student');
+    await requireReachedStudent(db, auth, id);
     res.json({ data: await weakTopicsOf(db, id) });
   });
 

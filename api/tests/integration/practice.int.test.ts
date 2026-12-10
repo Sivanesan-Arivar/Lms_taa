@@ -9,6 +9,7 @@ import {
   type Question,
 } from '../../src/contracts/index.js';
 import {
+  assignTeacher,
   PORTAL_ORIGIN,
   createTestContext,
   resetDatabase,
@@ -48,6 +49,7 @@ beforeEach(async () => {
   student = await signIn(ctx.app, seed.north.members.STUDENT.email);
   const year = await admin.post('/academic-years', { name: '2026/27', startsOn: '2026-06-01', endsOn: '2027-03-31' });
   classId = (await admin.post('/classes', { academicYearId: year.body.data.id, name: 'NEET 2027 A' })).body.data.id;
+  await assignTeacher(admin, seed.north, classId);
   await admin.post(`/classes/${classId}/students`, { membershipId: seed.north.members.STUDENT.membershipId });
   physicsId = (await admin.post('/subjects', { name: 'Physics' })).body.data.id;
   const chemistryId = (await admin.post('/subjects', { name: 'Chemistry' })).body.data.id;

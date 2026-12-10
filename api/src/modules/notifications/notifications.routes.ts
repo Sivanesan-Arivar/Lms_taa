@@ -13,6 +13,7 @@ import {
 import { requireRole } from '../../middleware/auth.js';
 import { STAFF, idParam, tenantTools } from '../shared/access.js';
 import { notFound } from '../shared/errors.js';
+import { classesReached, studentsReached } from '../shared/reach.js';
 import {
   directoryInclude,
   directoryWhere,
@@ -37,9 +38,11 @@ export function notificationsRouter({ prisma, mailer, logger }: Deps): Router {
   // ------------------------------------------------------------------ directory
 
   router.get('/students/directory', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { page, pageSize } = paginationQuerySchema.parse(req.query);
-    const where = directoryWhere(directoryQuerySchema.parse(req.query));
+    // A teacher finds only students of their own classes.
+    const where = { AND: [directoryWhere(directoryQuerySchema.parse(req.query)), studentsReached(auth)] };
     const [rows, total] = await Promise.all([
       db.academyMembership.findMany({
         where,
@@ -59,7 +62,10 @@ export function notificationsRouter({ prisma, mailer, logger }: Deps): Router {
     const auth = requireRole(req, ...STAFF);
     const input = notificationSendSchema.parse(req.body);
     const db = scope(auth);
-    const { students, recipients, withoutGuardian } = await resolveAudience(db, input);
+    const { students, recipients, withoutGuardian } = await resolveAudience(db, input, {
+      classes: classesReached(auth),
+      students: studentsReached(auth),
+    });
     if (recipients.length === 0) throw notFound('Anyone to notify in this selection');
 
     const notification = await prisma.$transaction(async (tx) => {

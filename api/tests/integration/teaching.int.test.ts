@@ -13,6 +13,7 @@ import {
 } from '../../src/contracts/index.js';
 import {
   PORTAL_ORIGIN,
+  assignTeacher,
   createTestContext,
   createUser,
   resetDatabase,
@@ -83,6 +84,7 @@ describe('class teachers', () => {
 
 describe('student directory and notifications', () => {
   beforeEach(async () => {
+    await assignTeacher(admin, seed.north, classId, otherClassId);
     await admin.post('/guardian-links', {
       guardianMembershipId: seed.north.members.GUARDIAN.membershipId,
       studentMembershipId: seed.north.members.STUDENT.membershipId,
@@ -143,7 +145,10 @@ describe('student directory and notifications', () => {
     expect((await teacher.post('/notifications', { title: 'x', body: 'y', studentIds: [seed.south.members.STUDENT.membershipId] })).status).toBe(404);
     const south = await signIn(ctx.app, seed.south.members.TEACHER.email);
     expect((await south.get('/notifications')).body.data).toEqual([]);
-    const southDirectory = directoryListResponseSchema.parse((await south.get('/students/directory')).body).data;
+    // A teacher with no classes finds no one; the administrator finds only their own academy's students.
+    expect((await south.get('/students/directory')).body.data).toEqual([]);
+    const southAdmin = await signIn(ctx.app, seed.south.members.ACADEMY_ADMIN.email);
+    const southDirectory = directoryListResponseSchema.parse((await southAdmin.get('/students/directory')).body).data;
     expect(southDirectory.map((entry) => entry.membershipId)).toEqual([seed.south.members.STUDENT.membershipId]);
   });
 });
@@ -207,15 +212,18 @@ describe('doubt filters', () => {
     const student = await signIn(ctx.app, seed.north.members.STUDENT.email, { portal: 'student' });
     await student.post(`/student/lessons/${lessonId}/doubts`, { question: 'What is relative velocity?' });
 
+    // Not yet a teacher of the student's class: nothing to see; the administrator sees it.
+    expect((await teacher.get('/doubts')).body.data).toEqual([]);
+    expect((await admin.get('/doubts')).body.data).toHaveLength(1);
+    expect((await teacher.get('/doubts?mine=true')).body.data).toEqual([]);
+    await assignTeacher(admin, seed.north, classId);
+
     const all = doubtListResponseSchema.parse((await teacher.get('/doubts')).body).data;
     expect(all[0]?.student).toMatchObject({ fullName: 'student', classes: [{ id: classId, name: 'NEET 2027 A' }] });
     expect((await teacher.get(`/doubts?classId=${otherClassId}`)).body.data).toEqual([]);
     expect((await teacher.get('/doubts?search=relative')).body.data).toHaveLength(1);
     expect((await teacher.get('/doubts?search=STUDENT')).body.data).toHaveLength(1);
     expect((await teacher.get('/doubts?search=gravity')).body.data).toEqual([]);
-
-    expect((await teacher.get('/doubts?mine=true')).body.data).toEqual([]);
-    await admin.post(`/classes/${classId}/teachers`, { membershipId: seed.north.members.TEACHER.membershipId });
     expect((await teacher.get('/doubts?mine=true')).body.data).toHaveLength(1);
   });
 });

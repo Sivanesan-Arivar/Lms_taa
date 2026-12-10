@@ -1,4 +1,5 @@
 // Staff routes that build assessments: list, create, view, change (incl. publish) and delete.
+// A teacher works only with assessments for their own classes (or not yet set for a class).
 import type { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import {
@@ -21,6 +22,7 @@ import {
   toGradeCounts,
   toInstant,
 } from './assessments.service.js';
+import { classWorkReached, mergeClassChoice, requireReachedClasses } from '../shared/reach.js';
 import { toQuestion } from './questions.service.js';
 
 export function assessmentSetupRoutes({ prisma }: { prisma: PrismaClient }): Router {
@@ -28,16 +30,19 @@ export function assessmentSetupRoutes({ prisma }: { prisma: PrismaClient }): Rou
   const { scope, audit } = tenantTools(prisma);
 
   router.get('/assessments', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { page, pageSize } = paginationQuerySchema.parse(req.query);
+    const where = classWorkReached(auth);
     const [rows, total] = await Promise.all([
       db.assessment.findMany({
+        where,
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: assessmentInclude,
       }),
-      db.assessment.count(),
+      db.assessment.count({ where }),
     ]);
     const counts = await toGradeCounts(db, rows.map((row) => row.id));
     res.json({
@@ -54,6 +59,7 @@ export function assessmentSetupRoutes({ prisma }: { prisma: PrismaClient }): Rou
     const opensAt = toInstant(input.opensAt) ?? null;
     const closesAt = toInstant(input.closesAt) ?? null;
     checkWindow(opensAt, closesAt);
+    if (input.classIds) await requireReachedClasses(db, auth, input.classIds);
 
     const created = await db.assessment.create({
       data: {
@@ -77,9 +83,10 @@ export function assessmentSetupRoutes({ prisma }: { prisma: PrismaClient }): Rou
   });
 
   router.get('/assessments/:id', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
-    const row = await loadAssessment(db, id);
+    const row = await loadAssessment(db, id, classWorkReached(auth));
     const detail: AssessmentDetail = {
       ...(await summarise(db, row)),
       questions: row.questions.map((link) => toQuestion(link.question, link.points)),
@@ -92,7 +99,7 @@ export function assessmentSetupRoutes({ prisma }: { prisma: PrismaClient }): Rou
     const { id } = idParam.parse(req.params);
     const input = assessmentUpdateSchema.parse(req.body);
     const db = scope(auth);
-    const existing = await loadAssessment(db, id);
+    const existing = await loadAssessment(db, id, classWorkReached(auth));
     const academyId = auth.membership.academyId;
 
     const started = existing._count.attempts > 0;
@@ -109,7 +116,10 @@ export function assessmentSetupRoutes({ prisma }: { prisma: PrismaClient }): Rou
     checkWindow(opensAt, closesAt);
 
     if (input.questionIds) await setQuestions(db, academyId, id, input.questionIds);
-    if (input.classIds) await setClasses(db, academyId, id, input.classIds);
+    if (input.classIds) {
+      const linked = existing.classes.map((link) => link.classGroupId);
+      await setClasses(db, academyId, id, await mergeClassChoice(db, auth, linked, input.classIds));
+    }
 
     const questionCount = input.questionIds ? new Set(input.questionIds).size : existing.questions.length;
     const status = input.status ?? existing.status;
@@ -142,7 +152,7 @@ export function assessmentSetupRoutes({ prisma }: { prisma: PrismaClient }): Rou
     const auth = requireRole(req, ...STAFF);
     const { id } = idParam.parse(req.params);
     const db = scope(auth);
-    const existing = await loadAssessment(db, id);
+    const existing = await loadAssessment(db, id, classWorkReached(auth));
     if (existing._count.attempts > 0) throw conflict('Students have already taken this assessment');
     await db.assessment.deleteMany({ where: { id } });
     await audit(req, auth, 'assessment.deleted', 'Assessment', id);

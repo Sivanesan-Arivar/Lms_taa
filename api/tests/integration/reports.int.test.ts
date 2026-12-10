@@ -5,6 +5,7 @@ import {
   studentOverviewResponseSchema,
 } from '../../src/contracts/index.js';
 import {
+  assignTeacher,
   PORTAL_ORIGIN,
   createTestContext,
   createUser,
@@ -41,6 +42,7 @@ beforeEach(async () => {
 
   const year = await admin.post('/academic-years', { name: '2026/27', startsOn: '2026-06-01', endsOn: '2027-03-31' });
   classId = (await admin.post('/classes', { academicYearId: year.body.data.id, name: 'Grade 7A' })).body.data.id;
+  await assignTeacher(admin, seed.north, classId);
   await admin.post(`/classes/${classId}/students`, { membershipId: studentId() });
   const linked = await admin.post('/guardian-links', {
     guardianMembershipId: seed.north.members.GUARDIAN.membershipId,

@@ -1,5 +1,6 @@
 // Study material library: staff upload, edit and remove notes and previous-year papers;
-// students list and download those for the academy and for their own classes.
+// students list and download those for the academy and for their own classes. A teacher works
+// with academy-wide items and those of their own classes.
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import type { Env } from '../../config/env.js';
@@ -13,6 +14,7 @@ import { sendStoredFile, type Storage } from '../../lib/storage.js';
 import { requireRole } from '../../middleware/auth.js';
 import { STAFF, idParam, tenantTools } from '../shared/access.js';
 import { notFound } from '../shared/errors.js';
+import { academyOrOwnClass, requireReachedClass } from '../shared/reach.js';
 import { receiveUpload } from '../shared/uploads.js';
 import {
   MATERIAL_RULES,
@@ -47,9 +49,10 @@ export function materialRoutes({ prisma, storage, env }: Deps): Router {
   };
 
   router.get('/materials', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { page, pageSize } = paginationQuerySchema.parse(req.query);
-    const where = filters(req.query);
+    const where: Prisma.StudyMaterialWhereInput = { AND: [filters(req.query), academyOrOwnClass(auth)] };
     const [rows, total] = await Promise.all([
       db.studyMaterial.findMany({ where, include: materialInclude, orderBy: materialOrder, skip: (page - 1) * pageSize, take: pageSize }),
       db.studyMaterial.count({ where }),
@@ -64,6 +67,7 @@ export function materialRoutes({ prisma, storage, env }: Deps): Router {
     const db = scope(auth);
     // Check everything before reading the body, so a refused request stores nothing.
     await checkMaterialReferences(db, input);
+    if (input.classId) await requireReachedClass(db, auth, input.classId);
 
     const academyId = auth.membership.academyId;
     const saved = await receiveUpload(storage, req, academyId, env.MAX_UPLOAD_MB, MATERIAL_RULES);
@@ -98,8 +102,9 @@ export function materialRoutes({ prisma, storage, env }: Deps): Router {
     const { id } = idParam.parse(req.params);
     const input = materialUpdateSchema.parse(req.body);
     const db = scope(auth);
-    if (!(await db.studyMaterial.findFirst({ where: { id } }))) throw notFound('Study material');
+    if (!(await db.studyMaterial.findFirst({ where: { id, ...academyOrOwnClass(auth) } }))) throw notFound('Study material');
     await checkMaterialReferences(db, input);
+    if (input.classId) await requireReachedClass(db, auth, input.classId);
     await db.studyMaterial.updateMany({
       where: { id },
       data: {
@@ -119,7 +124,7 @@ export function materialRoutes({ prisma, storage, env }: Deps): Router {
     const auth = requireRole(req, ...STAFF);
     const { id } = idParam.parse(req.params);
     const db = scope(auth);
-    const row = await db.studyMaterial.findFirst({ where: { id } });
+    const row = await db.studyMaterial.findFirst({ where: { id, ...academyOrOwnClass(auth) } });
     if (!row) throw notFound('Study material');
     await db.studyMaterial.deleteMany({ where: { id } });
     await storage.remove(auth.membership.academyId, row.storedName);
@@ -127,13 +132,13 @@ export function materialRoutes({ prisma, storage, env }: Deps): Router {
     res.status(204).end();
   });
 
-  /** Download. Staff may read any item of their academy; a student only the ones they can see. */
+  /** Download. Staff: academy-wide items and their classes' (administrators: all); a student only the ones they can see. */
   router.get('/materials/:id/file', async (req, res) => {
     const auth = requireRole(req, ...STAFF, 'STUDENT');
     const { id } = idParam.parse(req.params);
     const db = scope(auth);
     const row = await db.studyMaterial.findFirst({
-      where: { id, ...(auth.membership.role === 'STUDENT' ? visibleToStudent(auth.membership.id) : {}) },
+      where: { id, ...(auth.membership.role === 'STUDENT' ? visibleToStudent(auth.membership.id) : academyOrOwnClass(auth)) },
     });
     if (!row) throw notFound('Study material');
     try {

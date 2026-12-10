@@ -14,6 +14,7 @@ import { requireRole } from '../../middleware/auth.js';
 import { visibleTo } from '../courses/courses.service.js';
 import { STAFF, idParam, tenantTools } from '../shared/access.js';
 import { conflict, notFound } from '../shared/errors.js';
+import { studentsReached } from '../shared/reach.js';
 import { answererNames, doubtInclude, doubtOrder, toDoubt, toLessonDoubt } from './doubts.service.js';
 
 export function doubtRoutes({ prisma }: { prisma: PrismaClient }): Router {
@@ -36,6 +37,8 @@ export function doubtRoutes({ prisma }: { prisma: PrismaClient }): Router {
     const { status, courseId, classId, search, mine } = doubtListQuerySchema.parse(req.query);
     const where: Prisma.DoubtWhereInput = {
       AND: [
+        // A teacher sees doubts from students of their own classes only.
+        { student: studentsReached(auth) },
         status === 'open' ? { answer: null } : status === 'answered' ? { answer: { not: null } } : {},
         courseId ? { lesson: { courseId } } : {},
         classId ? { student: { classes: { some: { classGroupId: classId } } } } : {},
@@ -67,7 +70,7 @@ export function doubtRoutes({ prisma }: { prisma: PrismaClient }): Router {
     const { answer } = doubtAnswerSchema.parse(req.body);
     const db = scope(auth);
     const updated = await db.doubt.updateMany({
-      where: { id },
+      where: { id, student: studentsReached(auth) },
       data: { answer, answeredByMembershipId: auth.membership.id, answeredAt: new Date() },
     });
     if (updated.count === 0) throw notFound('Doubt');
@@ -79,7 +82,7 @@ export function doubtRoutes({ prisma }: { prisma: PrismaClient }): Router {
   router.delete('/doubts/:id', async (req, res) => {
     const auth = requireRole(req, ...STAFF);
     const { id } = idParam.parse(req.params);
-    const removed = await scope(auth).doubt.deleteMany({ where: { id } });
+    const removed = await scope(auth).doubt.deleteMany({ where: { id, student: studentsReached(auth) } });
     if (removed.count === 0) throw notFound('Doubt');
     await audit(req, auth, 'doubt.deleted', 'Doubt', id);
     res.status(204).end();

@@ -3,13 +3,15 @@ import { Router } from 'express';
 import type { MarkingItem, MembershipRole } from '../../contracts/index.js';
 import { forAcademy } from '../../lib/tenant.js';
 import { requireRole } from '../../middleware/auth.js';
+import { studentsReached } from '../shared/reach.js';
 
 const STAFF: MembershipRole[] = ['ACADEMY_ADMIN', 'TEACHER'];
 const LIMIT = 200;
 
 /**
  * The marking queue: written exam answers and handed-in homework still without a mark, in
- * the caller's academy, oldest first. Teachers work through it with "Save and mark next".
+ * the caller's academy, oldest first. Teachers work through it with "Save and mark next" and see
+ * only the work of students in their own classes.
  */
 export function markingRouter({ prisma }: { prisma: PrismaClient }): Router {
   const router = Router();
@@ -19,13 +21,13 @@ export function markingRouter({ prisma }: { prisma: PrismaClient }): Router {
     const db = forAcademy(prisma, auth.membership.academyId);
     const [attempts, submissions] = await Promise.all([
       db.attempt.findMany({
-        where: { status: 'SUBMITTED' },
+        where: { status: 'SUBMITTED', student: studentsReached(auth) },
         include: { assessment: true, student: { include: { user: true } } },
         orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
         take: LIMIT,
       }),
       db.submission.findMany({
-        where: { gradedAt: null },
+        where: { gradedAt: null, student: studentsReached(auth) },
         include: { assignment: true, student: { include: { user: true } } },
         orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
         take: LIMIT,

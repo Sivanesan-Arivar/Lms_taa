@@ -7,17 +7,18 @@ import { STAFF, idParam, tenantTools } from '../shared/access.js';
 import { invalid } from '../shared/errors.js';
 import { DAY_MS, toDate, toPerson } from '../shared/format.js';
 import { attendanceOverviewFor } from './attendance.service.js';
-import { requireClass } from './class-checks.js';
+import { requireReachedClass } from '../shared/reach.js';
 
 export function attendanceRoutes({ prisma }: { prisma: PrismaClient }): Router {
   const router = Router();
   const { scope, audit } = tenantTools(prisma);
 
   router.get('/classes/:id/attendance', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
     const { date } = attendanceQuerySchema.parse(req.query);
-    await requireClass(db, id);
+    await requireReachedClass(db, auth, id);
 
     const [students, session] = await Promise.all([
       db.classStudent.findMany({
@@ -47,7 +48,7 @@ export function attendanceRoutes({ prisma }: { prisma: PrismaClient }): Router {
     const { id } = idParam.parse(req.params);
     const input = saveAttendanceRequestSchema.parse(req.body);
     const db = scope(auth);
-    await requireClass(db, id);
+    await requireReachedClass(db, auth, id);
 
     const date = toDate(input.date);
     if (date.getTime() > Date.now() + DAY_MS) throw invalid('Attendance cannot be recorded for a future day');

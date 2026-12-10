@@ -156,3 +156,11 @@ export async function signIn(
     del: (path) => unsafe(agent.delete(`/api/v1${path}`)),
   };
 }
+
+/** Teachers reach only the classes they are assigned to: makes the academy's seeded teacher a teacher of these. */
+export async function assignTeacher(admin: SignedIn, academy: SeededAcademy, ...classIds: string[]): Promise<void> {
+  for (const classId of classIds) {
+    const response = await admin.post(`/classes/${classId}/teachers`, { membershipId: academy.members.TEACHER.membershipId });
+    if (response.status !== 201) throw new Error(`Assigning the teacher to a class failed with status ${response.status}`);
+  }
+}

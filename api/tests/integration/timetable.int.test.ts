@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { myTimetableResponseSchema, timetableSlotResponseSchema } from '../../src/contracts/index.js';
 import {
+  assignTeacher,
   createTestContext,
   resetDatabase,
   seedTwoAcademies,
@@ -28,6 +29,7 @@ beforeEach(async () => {
   const year = await admin.post('/academic-years', { name: '2026/27', startsOn: '2026-06-01', endsOn: '2027-03-31' });
   classId = (await admin.post('/classes', { academicYearId: year.body.data.id, name: 'NEET 2027 A' })).body.data.id;
   otherClassId = (await admin.post('/classes', { academicYearId: year.body.data.id, name: 'JEE 2027' })).body.data.id;
+  await assignTeacher(admin, seed.north, classId, otherClassId);
   await admin.post(`/classes/${classId}/students`, { membershipId: seed.north.members.STUDENT.membershipId });
   subjectId = (await admin.post('/subjects', { name: 'Physics' })).body.data.id;
 });

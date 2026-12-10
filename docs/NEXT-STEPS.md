@@ -32,6 +32,7 @@ of sign-in, permissions and the main flows.
 | Study material library: notes and previous-year papers per subject, for everyone or one class | Done |
 | Doubts: students ask under a lesson; teachers filter by class, course and wait time and answer | Done |
 | **Connect**: messages from staff to classes or students and their parents, with read counts; bell and inbox for students and parents | Done |
+| **Teachers see only their own classes** (classes, students, attendance, homework, exams, marking, doubts, Connect, reports, timetable, calendar, material); administrators see everything | Done |
 | One permanent favicon in every app and the API | Done |
 | Code layout rules written down ([CONVENTIONS.md](CONVENTIONS.md)) | Done |
 | Production set-up (HTTPS proxy, backups) | Written; not yet run on a real server |
@@ -102,8 +103,6 @@ Pictures in questions, practice mode and the weak-topic list are done. Still pos
 
 ### 3.4 Teaching
 
-- **Teachers limited to their own classes** (doubts, Connect, directory, marking), now that
-  classes have assigned teachers. Today every teacher sees the whole academy.
 - **Calendar by month:** load any month the user opens (see limitations).
 - **Study material for parents** to see, if the academy wants it.
 
@@ -138,7 +137,6 @@ Picture uploads, About, Faculty and Gallery pages and search-engine details are 
 | No email check on the admission form | Anyone can create a parent account by applying | 3.1 spam protection / email check |
 | The form says when an email already has an account | Reveals that an email is registered (rate-limited) | Accept, or move to an emailed link |
 | Calendars load a fixed range (parent: next 30 days; student: last week to two months ahead; admin: two months ahead) | Months outside the range look empty | 3.4 calendar by month |
-| Teachers see every class's doubts, students and Connect history of the academy | Fine for a small staff; not for many teachers | 3.4 teachers limited to their classes |
 | Connect is in-app (and optional email) only; the bell refreshes every minute | No SMS/WhatsApp; not instant | 3.2 |
 | A parent with several children in one message gets one copy, labelled with the first child | Slightly vague label | Show every child it concerns |
 | The sitemap always lists /faculty and /gallery | A switched-off page answers "not available" and tells search engines not to index it | Fine as is |
@@ -153,5 +151,6 @@ Picture uploads, About, Faculty and Gallery pages and search-engine details are 
 2. Who is the **platform administrator** and who are the **academy administrators**.
 3. Whether to send **SMS/WhatsApp** (needs a paid provider) or **email and in-app only**.
 4. Whether **fees** belong in the portal.
-5. Whether **teachers should see only their own classes**.
+5. ~~Whether teachers should see only their own classes~~: **decided 10 Dec 2026, yes**; built
+   (only academy administrators see the whole academy).
 6. Which of section 3 to build first. Suggested order: 3.1, then 3.2, then 3.4.

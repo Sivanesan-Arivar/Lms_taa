@@ -7,6 +7,7 @@ import {
   type Question,
 } from '../../src/contracts/index.js';
 import {
+  assignTeacher,
   TEST_PASSWORD,
   createTestContext,
   resetDatabase,
@@ -40,6 +41,7 @@ beforeEach(async () => {
   expect(added.status).toBe(201);
   const year = await admin.post('/academic-years', { name: '2026/27', startsOn: '2026-06-01', endsOn: '2027-03-31' });
   classId = (await admin.post('/classes', { academicYearId: year.body.data.id, name: 'NEET 2027' })).body.data.id;
+  await assignTeacher(admin, seed.north, classId);
   await admin.post(`/classes/${classId}/students`, { membershipId: seed.north.members.STUDENT.membershipId });
   await admin.post(`/classes/${classId}/students`, { membershipId: added.body.data.id });
   first = await signIn(ctx.app, seed.north.members.STUDENT.email);

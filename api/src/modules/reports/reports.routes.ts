@@ -17,6 +17,13 @@ import { calendarFor } from '../schoollife/calendar.service.js';
 import { STAFF, idParam, tenantTools } from '../shared/access.js';
 import { notFound } from '../shared/errors.js';
 import { DAY_MS } from '../shared/format.js';
+import {
+  classWorkReached,
+  classesReached,
+  limitedToOwnClasses,
+  requireReachedClass,
+  studentsReached,
+} from '../shared/reach.js';
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 const average = (values: number[]) =>
@@ -88,22 +95,33 @@ export function reportsRouter({ prisma }: { prisma: PrismaClient }): Router {
   });
 
   // ------------------------------------------------------------------ staff
+  /** Figures for the academy; for a teacher, students, classes and marking count their own classes only. */
   router.get('/reports/summary', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
-    const members = (role: MembershipRole) => db.academyMembership.count({ where: { role, status: 'ACTIVE' } });
-    const [students, teachers, guardians, classes, publishedCourses, publishedAssessments, attempts, submissions, marks] =
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
+    const students = studentsReached(auth);
+    const members = (role: MembershipRole) => {
+      const reach =
+        role === 'STUDENT'
+          ? students
+          : role === 'GUARDIAN' && limitedToOwnClasses(auth)
+            ? { guardianOf: { some: { student: students } } }
+            : {};
+      return db.academyMembership.count({ where: { role, status: 'ACTIVE', ...reach } });
+    };
+    const [studentCount, teachers, guardians, classes, publishedCourses, publishedAssessments, attempts, submissions, marks] =
       await Promise.all([
         members('STUDENT'),
         members('TEACHER'),
         members('GUARDIAN'),
-        db.classGroup.count(),
+        db.classGroup.count({ where: classesReached(auth) }),
         db.course.count({ where: { status: 'PUBLISHED' } }),
-        db.assessment.count({ where: { status: 'PUBLISHED' } }),
-        db.attempt.count({ where: { status: 'SUBMITTED' } }),
-        db.submission.count({ where: { gradedAt: null } }),
+        db.assessment.count({ where: { status: 'PUBLISHED', ...classWorkReached(auth) } }),
+        db.attempt.count({ where: { status: 'SUBMITTED', student: students } }),
+        db.submission.count({ where: { gradedAt: null, student: students } }),
         db.attendanceRecord.groupBy({
           by: ['status'],
-          where: { session: { date: { gte: new Date(Date.now() - 30 * DAY_MS) } } },
+          where: { session: { date: { gte: new Date(Date.now() - 30 * DAY_MS) }, classGroup: classesReached(auth) } },
           _count: { _all: true },
         }),
       ]);
@@ -112,7 +130,7 @@ export function reportsRouter({ prisma }: { prisma: PrismaClient }): Router {
       .filter((group) => group.status === 'PRESENT' || group.status === 'LATE')
       .reduce((sum, group) => sum + group._count._all, 0);
     const data: AcademyStats = {
-      students,
+      students: studentCount,
       teachers,
       guardians,
       classes,
@@ -126,8 +144,10 @@ export function reportsRouter({ prisma }: { prisma: PrismaClient }): Router {
 
   /** One row per student of a class: attendance, assessments and assignments. */
   router.get('/reports/classes/:id', async (req, res) => {
-    const db = scope(requireRole(req, ...STAFF));
+    const auth = requireRole(req, ...STAFF);
+    const db = scope(auth);
     const { id } = idParam.parse(req.params);
+    await requireReachedClass(db, auth, id);
     const group = await db.classGroup.findFirst({ where: { id }, include: { academicYear: true } });
     if (!group) throw notFound('Class');
 

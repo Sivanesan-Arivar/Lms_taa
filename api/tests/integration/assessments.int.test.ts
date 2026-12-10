@@ -10,6 +10,7 @@ import {
   type Question,
 } from '../../src/contracts/index.js';
 import {
+  assignTeacher,
   createTestContext,
   createUser,
   resetDatabase,
@@ -44,6 +45,7 @@ beforeEach(async () => {
 
   const year = await admin.post('/academic-years', { name: '2026/27', startsOn: '2026-06-01', endsOn: '2027-03-31' });
   classId = (await admin.post('/classes', { academicYearId: year.body.data.id, name: 'Grade 7A' })).body.data.id;
+  await assignTeacher(admin, seed.north, classId);
   await admin.post(`/classes/${classId}/students`, { membershipId: seed.north.members.STUDENT.membershipId });
 
   single = await addQuestion({ type: 'SINGLE_CHOICE', text: '2 + 2 = ?', options: ['3', '4', '5'], correct: [1], points: 2 });

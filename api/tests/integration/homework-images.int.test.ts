@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { assignmentResponseSchema, myAssignmentResponseSchema } from '../../src/contracts/index.js';
 import {
+  assignTeacher,
   PORTAL_ORIGIN,
   TEST_PASSWORD,
   createTestContext,
@@ -41,6 +42,7 @@ beforeEach(async () => {
   teacher = await signIn(ctx.app, seed.north.members.TEACHER.email);
   const year = await admin.post('/academic-years', { name: '2026/27', startsOn: '2026-06-01', endsOn: '2027-03-31' });
   const classId = (await admin.post('/classes', { academicYearId: year.body.data.id, name: '7A' })).body.data.id as string;
+  await assignTeacher(admin, seed.north, classId);
   await admin.post(`/classes/${classId}/students`, { membershipId: seed.north.members.STUDENT.membershipId });
   const added = await admin.post('/members', { email: 'other@north.example', fullName: 'Other', role: 'STUDENT', password: TEST_PASSWORD });
   student = await signIn(ctx.app, seed.north.members.STUDENT.email);
