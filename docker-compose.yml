@@ -63,7 +63,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5170,http://localhost:5173,http://localhost:5174,http://localhost:5175}
       UPLOAD_DIR: /app/uploads
       # Academy that takes admission applications from the website (its short identifier). Empty: closed.
-      ADMISSIONS_ACADEMY_SLUG: ${ADMISSIONS_ACADEMY_SLUG:-north}
+      ADMISSIONS_ACADEMY_SLUG: ${ADMISSIONS_ACADEMY_SLUG:-thamarai}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
       # Abuse limits: failed sign-ins per account in 15 minutes, and requests per session per minute.
       LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-10}

@@ -2,7 +2,7 @@
 
 A multi-tenant learning management system for Thamarai Achievers Academy, built as five separate projects plus a database.
 
-**Start with [docs/GUIDE.md](docs/GUIDE.md)**: how to run it, every user's flow, managing the website, security, settings, deployment and troubleshooting. **What to do next** (before going live, and features to build) is in [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md). **Changing the code?** Follow [docs/CONVENTIONS.md](docs/CONVENTIONS.md): folder layout, API and frontend rules, and the checks to run before every commit.
+**Start with [docs/GUIDE.md](docs/GUIDE.md)**: how to run it, every user's flow, managing the website, security, settings, deployment and troubleshooting. **What to do next** (before going live, and features to build) is in [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md). **Changing the code?** Follow [docs/CONVENTIONS.md](docs/CONVENTIONS.md): folder layout, API and frontend rules, and the checks to run before every commit. **Installing it?** Follow [Installation](#installation) below.
 
 | Folder | What it is | Docker service | Local URL |
 |---|---|---|---|
@@ -28,20 +28,151 @@ Students and parents sign in on the website's login page and are sent to their p
 
 Every record belongs to one academy. The API takes the academy from the signed-in session, never from the request, and answers 404 for another academy's records.
 
-## Requirements
+## Installation
 
-- Docker with Docker Compose v2
-- Node.js 22 or newer (only for running a project outside Docker)
+A complete local installation, from nothing to signed in. About 15 minutes, most of it building images.
 
-## Run everything in Docker
+### 1. What you need
+
+| Need | Why |
+|---|---|
+| Docker Desktop (Windows, macOS) or Docker Engine (Linux) with Docker Compose v2 | Runs the database, API and the four web applications |
+| Git | To get the code |
+| Node.js 22 or newer | Only to run a project outside Docker, run tests, or generate passwords as shown below |
+| About 4 GB of free memory and 5 GB of disk | Building the images |
+| Free ports 4000, 5170, 5173, 5174, 5175, 5432 and 8025 | One per service (see the table at the top) |
+
+### 2. Get the code
 
 ```bash
-cp .env.example .env          # then set POSTGRES_PASSWORD
-docker compose up -d --build
-docker compose ps             # every service should be "healthy"; migrate exits with 0
+git clone git@github.com:Sivanesan-Arivar/Lms_taa.git
+cd Lms_taa
+git checkout dev
 ```
 
-Then open the website at http://localhost:5170 (portals at the URLs above). API documentation is at http://localhost:4000/api/v1/docs.
+### 3. Create the `.env` file
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and set every value marked `CHANGE_ME`:
+
+| Setting | What to put |
+|---|---|
+| `POSTGRES_PASSWORD` | A long random password for the database |
+| `SEED_ADMIN_EMAIL` | The platform administrator's email (default `admin@platform.example`) |
+| `SEED_ADMIN_PASSWORD` | The platform administrator's password: at least 12 characters |
+| `SEED_DEMO_PASSWORD` | The password every demo account gets (development only): at least 12 characters |
+| `ADMISSIONS_ACADEMY_SLUG` | The academy that receives website admission applications: `thamarai` for the demo; empty closes online applications |
+
+To generate a random password:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))"
+```
+
+`SMTP_URL` is also marked `CHANGE_ME`, but only production uses it: locally every email goes to Mailpit, so it can
+stay as it is. The other settings (ports, upload size, rate limits, CORS origins) work as they are for a local
+installation. Never commit `.env`.
+
+`POSTGRES_PASSWORD` is used only when the database is first created. Changing it later needs a fresh database
+(see [Start again with a fresh database](#start-again-with-a-fresh-database)).
+
+### 4. Build and start
+
+On a small machine, build the images one at a time, then start everything:
+
+```bash
+docker compose build api
+docker compose build welcome-web
+docker compose build admin-web
+docker compose build student-web
+docker compose build guardian-web
+docker compose up -d
+```
+
+(`docker compose up -d --build` does the same in one step if the machine has enough memory.)
+
+Start-up creates the database, and the one-shot `migrate` service applies every migration and then exits.
+Check that it worked:
+
+```bash
+docker compose ps                                  # every service "healthy"; migrate is not listed once it has exited
+docker compose ps -a migrate                       # migrate: "Exited (0)"
+curl http://localhost:4000/api/v1/health           # {"data":{"status":"ok","service":"api",...}}
+```
+
+### 5. Create the first accounts
+
+```bash
+docker compose exec api node dist/scripts/seed.js --demo
+```
+
+This creates the platform administrator from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` and, with `--demo`, two demo
+academies with one account of every role. Leave out `--demo` on a real installation: it then creates only the
+platform administrator. It is safe to run again; existing accounts are left as they are.
+
+| Account | Role | Password | Signs in at |
+|---|---|---|---|
+| `admin@platform.example` (or your `SEED_ADMIN_EMAIL`) | Platform administrator | `SEED_ADMIN_PASSWORD` | http://localhost:5173/login |
+| `academy-admin@thamarai.example` | Academy administrator, Thamarai Achievers Academy | `SEED_DEMO_PASSWORD` | http://localhost:5173/login |
+| `teacher@thamarai.example` | Teacher, Thamarai Achievers Academy | `SEED_DEMO_PASSWORD` | http://localhost:5173/login |
+| `student@thamarai.example` | Student, Thamarai Achievers Academy | `SEED_DEMO_PASSWORD` | http://localhost:5170/login → **Student Login** |
+| `guardian@thamarai.example` | Parent of that student | `SEED_DEMO_PASSWORD` | http://localhost:5170/login → **Parent Login** |
+
+The second demo academy, South Academy, has the same accounts at `@south.example`. It shows that one academy never
+sees another's data.
+
+### 6. Open it
+
+| What | Address |
+|---|---|
+| Public website, and the login for students and parents | http://localhost:5170 |
+| Administration portal (staff sign in here; never on the website) | http://localhost:5173 |
+| Student portal | http://localhost:5174 |
+| Parent portal | http://localhost:5175 |
+| API documentation (Swagger) | http://localhost:4000/api/v1/docs |
+| Mailpit: every email the system sends locally, such as password resets | http://localhost:8025 |
+
+The demo accounts start empty: no classes, courses or exams. Sign in as the academy administrator and set up an
+academic year, subjects and a class (**Academic Setup**, **Classes**), put the demo student in the class and link the
+parent (**Users** → **Link guardian to student**), then add courses and exams as the teacher.
+
+### Stop and start
+
+```bash
+docker compose stop          # stop everything; data is kept
+docker compose start         # start again
+docker compose down          # remove the containers; the database and uploads are kept
+```
+
+### Start again with a fresh database
+
+This deletes every record and uploaded file. Back up first:
+
+```bash
+COMPOSE_FILE=docker-compose.yml ENV_FILE=.env sh infrastructure/scripts/backup.sh   # writes ./backups/
+docker compose down
+docker volume rm lms_pgdata                     # the database
+# move the old files out of storage/uploads/ (keep storage/uploads/.gitkeep)
+docker compose up -d
+docker compose exec api node dist/scripts/seed.js --demo
+```
+
+### If something goes wrong
+
+| Symptom | Cause and fix |
+|---|---|
+| `Set POSTGRES_PASSWORD in .env` | `.env` is missing or the value is empty: step 3 |
+| A port is already in use | Another program uses one of the ports above; stop it, or change the left-hand port in `docker-compose.yml` |
+| `api` never becomes healthy | `docker compose logs migrate api`; usually a failed migration or a wrong `POSTGRES_PASSWORD` |
+| `password authentication failed` after changing `POSTGRES_PASSWORD` | The database kept its first password: start with a fresh database |
+| Seeding fails with `... is not set` | Set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` and, with `--demo`, `SEED_DEMO_PASSWORD` in `.env`, then `docker compose up -d api` and seed again |
+| "This is not a parent account. Choose the login that matches your account." (or "a student") | The wrong button was chosen on the website login: pick **Student Login** or **Parent Login** to match the account |
+| Staff sign-in refused on the website | By design: staff sign in at http://localhost:5173/login |
+| Admission form says "Online applications are not open at the moment" | `ADMISSIONS_ACADEMY_SLUG` is empty or names no academy, or the academy closed the form (**Admissions** → **Application form**); set it to `thamarai` and `docker compose up -d api` |
+| A changed `VITE_*` / `PUBLIC_*` address has no effect | Frontend addresses are built into the images: `docker compose build <service>` then `docker compose up -d <service>` |
 
 ## Work on one application
 

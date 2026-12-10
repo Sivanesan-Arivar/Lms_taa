@@ -57,9 +57,9 @@ async function main(): Promise<void> {
 
     const demoHash = await hashPassword(newPasswordSchema.parse(required('SEED_DEMO_PASSWORD')));
     // The first academy is the real one being demonstrated; the second only shows that one
-    // academy can never see another's data. Email addresses stay as they were.
+    // academy can never see another's data. Demo emails are <role>@<slug>.example.
     for (const [slug, name, short] of [
-      ['north', 'Thamarai Achievers Academy', 'TAA'],
+      ['thamarai', 'Thamarai Achievers Academy', 'TAA'],
       ['south', 'South Academy', 'South'],
     ] as const) {
       const academy = await prisma.academy.upsert({
