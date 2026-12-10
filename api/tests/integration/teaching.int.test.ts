@@ -4,6 +4,7 @@ import {
   DEFAULT_ADMISSION_FORM,
   admissionDetailResponseSchema,
   classListResponseSchema,
+  classTeacherListResponseSchema,
   directoryListResponseSchema,
   doubtListResponseSchema,
   myNotificationsResponseSchema,
@@ -62,6 +63,15 @@ async function addStudent(email: string, inClass?: string) {
 }
 
 describe('class teachers', () => {
+  it('answers a valid empty list for a class with no teachers yet', async () => {
+    const response = await admin.get(`/classes/${classId}/teachers`);
+    expect(response.status).toBe(200);
+    // The portal checks the envelope with this schema; pageSize 0 used to fail it.
+    const parsed = classTeacherListResponseSchema.parse(response.body);
+    expect(parsed.data).toEqual([]);
+    expect(parsed.meta.total).toBe(0);
+  });
+
   it('lets the administrator assign teachers, who then see their own classes', async () => {
     const teacherId = seed.north.members.TEACHER.membershipId;
     expect((await admin.post(`/classes/${classId}/teachers`, { membershipId: teacherId })).status).toBe(201);

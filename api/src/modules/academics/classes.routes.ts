@@ -167,7 +167,12 @@ export function classRoutes({ prisma }: { prisma: PrismaClient }): Router {
       include: { teacher: { include: { user: true } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    res.json({ data: rows.map((row) => toPerson(row.teacher)), meta: { page: 1, pageSize: rows.length, total: rows.length } });
+    // The whole list is one page. pageSize must stay at least 1, even for a class with no
+    // teachers yet, or clients that check the envelope reject the empty answer.
+    res.json({
+      data: rows.map((row) => toPerson(row.teacher)),
+      meta: { page: 1, pageSize: Math.max(rows.length, 1), total: rows.length },
+    });
   });
 
   /** Only the academy administrator assigns teachers to classes. */
