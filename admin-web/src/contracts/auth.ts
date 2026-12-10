@@ -62,6 +62,16 @@ export type CreateMemberRequest = z.infer<typeof createMemberRequestSchema>;
 
 export const updateMemberRequestSchema = z.object({ status: membershipStatusSchema });
 
+/**
+ * An administrator added to an academy by a system administrator. The password is ignored when
+ * the email already belongs to an existing user, who keeps their own.
+ */
+export const createAcademyAdminRequestSchema = z.object({
+  email: emailSchema,
+  fullName: fullNameSchema,
+  password: newPasswordSchema,
+});
+
 export const createAcademyRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
   slug: z
@@ -70,7 +80,7 @@ export const createAcademyRequestSchema = z.object({
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lower-case letters, digits and hyphens')
     .max(60),
   /** The academy's first administrator. */
-  admin: z.object({ email: emailSchema, fullName: fullNameSchema, password: newPasswordSchema }),
+  admin: createAcademyAdminRequestSchema,
 });
 
 export const paginationQuerySchema = z.object({

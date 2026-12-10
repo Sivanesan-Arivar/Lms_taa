@@ -109,8 +109,8 @@ curl http://localhost:4000/api/v1/health           # {"data":{"status":"ok","ser
 docker compose exec api node dist/scripts/seed.js --demo
 ```
 
-This creates the platform administrator from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` and, with `--demo`, two demo
-academies with one account of every role. Leave out `--demo` on a real installation: it then creates only the
+This creates the platform administrator from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` and, with `--demo`, the Thamarai
+Achievers Academy demo with one account of every role. Leave out `--demo` on a real installation: it then creates only the
 platform administrator. It is safe to run again; existing accounts are left as they are.
 
 | Account | Role | Password | Signs in at |
@@ -120,9 +120,6 @@ platform administrator. It is safe to run again; existing accounts are left as t
 | `teacher@thamarai.example` | Teacher, Thamarai Achievers Academy | `SEED_DEMO_PASSWORD` | http://localhost:5173/login |
 | `student@thamarai.example` | Student, Thamarai Achievers Academy | `SEED_DEMO_PASSWORD` | http://localhost:5170/login → **Student Login** |
 | `guardian@thamarai.example` | Parent of that student | `SEED_DEMO_PASSWORD` | http://localhost:5170/login → **Parent Login** |
-
-The second demo academy, South Academy, has the same accounts at `@south.example`. It shows that one academy never
-sees another's data.
 
 ### 6. Open it
 

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   ERROR_CODES,
+  createAcademyAdminRequestSchema,
   createAcademyRequestSchema,
   paginationQuerySchema,
   updateAcademyRequestSchema,
@@ -11,7 +12,7 @@ import {
 import { recordAudit } from '../../lib/audit.js';
 import { AppError } from '../../lib/errors.js';
 import { requireSystemAdmin } from '../../middleware/auth.js';
-import { addMember } from '../members/members.service.js';
+import { addMember, listMembers } from '../members/members.service.js';
 
 function toAcademy(row: { id: string; name: string; slug: string; status: 'ACTIVE' | 'SUSPENDED' }): AcademySummary {
   return { id: row.id, name: row.name, slug: row.slug, status: row.status };
@@ -49,6 +50,18 @@ export function academiesRouter({ prisma }: { prisma: PrismaClient }): Router {
       throw error;
     }
 
+    // An academy without its administrator is useless and would block a retry with the same
+    // slug, so it is removed again if the administrator cannot be added.
+    try {
+      await addMember(
+        prisma,
+        { academyId: academy.id, userId: auth.user.id, ip: req.ip },
+        { ...input.admin, role: 'ACADEMY_ADMIN' },
+      );
+    } catch (error) {
+      await prisma.academy.delete({ where: { id: academy.id } }).catch(() => undefined);
+      throw error;
+    }
     await recordAudit(prisma, {
       academyId: academy.id,
       actorUserId: auth.user.id,
@@ -58,13 +71,37 @@ export function academiesRouter({ prisma }: { prisma: PrismaClient }): Router {
       after: { name: academy.name, slug: academy.slug },
       ip: req.ip,
     });
-    await addMember(
-      prisma,
-      { academyId: academy.id, userId: auth.user.id, ip: req.ip },
-      { ...input.admin, role: 'ACADEMY_ADMIN' },
-    );
 
     res.status(201).json({ data: toAcademy(academy) });
+  });
+
+  // The administrators of one academy, so the system administrator can see who runs it.
+  router.get('/academies/:id/admins', async (req, res) => {
+    requireSystemAdmin(req);
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const paging = paginationQuerySchema.parse(req.query);
+    const academy = await prisma.academy.findUnique({ where: { id } });
+    if (!academy) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Academy not found');
+    const { data, total } = await listMembers(prisma, id, { ...paging, role: 'ACADEMY_ADMIN' });
+    res.json({ data, meta: { ...paging, total } });
+  });
+
+  // Adds an administrator to an academy that already exists, for example a second head of
+  // school, or a replacement when the first administrator has left.
+  router.post('/academies/:id/admins', async (req, res) => {
+    const auth = requireSystemAdmin(req);
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const input = createAcademyAdminRequestSchema.parse(req.body);
+
+    const academy = await prisma.academy.findUnique({ where: { id } });
+    if (!academy) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Academy not found');
+
+    const member = await addMember(
+      prisma,
+      { academyId: academy.id, userId: auth.user.id, ip: req.ip },
+      { ...input, role: 'ACADEMY_ADMIN' },
+    );
+    res.status(201).json({ data: member });
   });
 
   // Suspending an academy stops every membership in it from granting access at once.

@@ -7,6 +7,7 @@ import {
   classStudentListResponseSchema,
   guardianLinkResponseSchema,
   memberListResponseSchema,
+  memberResponseSchema,
   myClassListResponseSchema,
   subjectResponseSchema,
   termResponseSchema,
@@ -293,5 +294,52 @@ describe('academy administration', () => {
 
     expect((await root.patch(`/academies/${seed.north.id}`, { status: 'SUSPENDED' })).status).toBe(200);
     expect((await admin.get('/classes')).status).toBe(403);
+  });
+
+  it('lets a system administrator add an administrator to an existing academy, and nowhere else', async () => {
+    const root = await signIn(ctx.app, seed.systemAdminEmail);
+    const admin = await adminOf('north');
+    const body = { email: 'second.head@north.example', fullName: 'Second Head', password: 'a-long-enough-password' };
+
+    // Refusals: an academy admin, a bad body, an unknown academy.
+    expect((await admin.post(`/academies/${seed.north.id}/admins`, body)).status).toBe(403);
+    const invalid = await root.post(`/academies/${seed.north.id}/admins`, { ...body, password: 'short' });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error.details[0].path).toBe('password');
+    expect((await root.post('/academies/00000000-0000-4000-8000-000000000000/admins', body)).status).toBe(404);
+
+    const created = await root.post(`/academies/${seed.north.id}/admins`, body);
+    expect(created.status).toBe(201);
+    expect(memberResponseSchema.parse(created.body).data).toMatchObject({ email: body.email, role: 'ACADEMY_ADMIN' });
+    expect((await root.post(`/academies/${seed.north.id}/admins`, body)).status).toBe(409);
+
+    // Listed straight away, with north's administrators only.
+    expect((await admin.get(`/academies/${seed.north.id}/admins`)).status).toBe(403);
+    expect((await root.get('/academies/00000000-0000-4000-8000-000000000000/admins')).status).toBe(404);
+    const northAdmins = memberListResponseSchema.parse((await root.get(`/academies/${seed.north.id}/admins`)).body).data;
+    expect(northAdmins.map((m) => m.email).sort()).toEqual([seed.north.members.ACADEMY_ADMIN.email, body.email].sort());
+    expect(northAdmins.every((m) => m.role === 'ACADEMY_ADMIN')).toBe(true);
+    const southAdmins = memberListResponseSchema.parse((await root.get(`/academies/${seed.south.id}/admins`)).body).data;
+    expect(southAdmins.map((m) => m.email)).toEqual([seed.south.members.ACADEMY_ADMIN.email]);
+
+    // The new administrator works in north only; south never sees them.
+    const second = await signIn(ctx.app, body.email, { password: body.password });
+    expect((await second.get('/classes')).status).toBe(200);
+    const southMembers = memberListResponseSchema.parse((await (await adminOf('south')).get('/members')).body).data;
+    expect(southMembers.map((m) => m.email)).not.toContain(body.email);
+    expect(await ctx.prisma.academyMembership.count({ where: { user: { email: body.email } } })).toBe(1);
+  });
+
+  it('names the wrong field and creates nothing when the first administrator is invalid', async () => {
+    const root = await signIn(ctx.app, seed.systemAdminEmail);
+    const before = await ctx.prisma.academy.count();
+    const response = await root.post('/academies', {
+      name: 'West Academy',
+      slug: 'west',
+      admin: { email: 'head@west.example', fullName: 'Head', password: 'short' },
+    });
+    expect(response.status).toBe(400);
+    expect(response.body.error.details[0].path).toBe('admin.password');
+    expect(await ctx.prisma.academy.count()).toBe(before);
   });
 });

@@ -1,6 +1,6 @@
 /*
- * Creates the first system administrator and, with --demo, two demo academies with one user
- * of every role in each. Safe to run again: existing users and memberships are left as they are.
+ * Creates the first system administrator and, with --demo, the Thamarai Achievers Academy demo
+ * with one user of every role. Safe to run again: existing users and memberships are left as they are.
  *
  *   SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD   the system administrator (required)
  *   SEED_DEMO_PASSWORD                      password for every demo user (required with --demo)
@@ -56,12 +56,8 @@ async function main(): Promise<void> {
     if (!process.argv.includes('--demo')) return;
 
     const demoHash = await hashPassword(newPasswordSchema.parse(required('SEED_DEMO_PASSWORD')));
-    // The first academy is the real one being demonstrated; the second only shows that one
-    // academy can never see another's data. Demo emails are <role>@<slug>.example.
-    for (const [slug, name, short] of [
-      ['thamarai', 'Thamarai Achievers Academy', 'TAA'],
-      ['south', 'South Academy', 'South'],
-    ] as const) {
+    // The one academy being demonstrated. Demo emails are <role>@<slug>.example.
+    for (const [slug, name, short] of [['thamarai', 'Thamarai Achievers Academy', 'TAA']] as const) {
       const academy = await prisma.academy.upsert({
         where: { slug },
         update: {},

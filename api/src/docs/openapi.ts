@@ -65,6 +65,8 @@ export const operations: Operation[] = [
   // ---- Platform
   { method: 'get', path: '/academies', tag: 'Academies', summary: 'List academies', access: 'system-admin', query: page, response: c.academyListResponseSchema },
   { method: 'post', path: '/academies', tag: 'Academies', summary: 'Create an academy', access: 'system-admin', body: c.createAcademyRequestSchema, response: c.academyResponseSchema, status: 201 },
+  { method: 'get', path: '/academies/:id/admins', tag: 'Academies', summary: "List an academy's administrators", access: 'system-admin', query: page, response: c.memberListResponseSchema },
+  { method: 'post', path: '/academies/:id/admins', tag: 'Academies', summary: 'Add an administrator to an existing academy', access: 'system-admin', body: c.createAcademyAdminRequestSchema, response: c.memberResponseSchema, status: 201 },
   { method: 'patch', path: '/academies/:id', tag: 'Academies', summary: 'Rename, suspend or reactivate an academy', access: 'system-admin', body: c.updateAcademyRequestSchema, response: c.academyResponseSchema },
 
   // ---- People
