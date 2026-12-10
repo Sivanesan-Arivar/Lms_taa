@@ -6,7 +6,7 @@ A multi-tenant learning management system for Thamarai Achievers Academy, built 
 
 - **Installing it?** Follow [Installation](#installation) below.
 - **[docs.md](docs.md)**: running a second, separate Docker stack (`lms2`), the addresses and demo accounts, and how the system administrator manages academies and their administrators.
-- **[doc2.md](doc2.md)**: step-by-step walkthrough with screenshots for an academy administrator: sign in, create teachers, students and parents, link a parent to a child, set up the academic year and subjects, build a class, and mark exams and homework.
+- **[doc2.md](doc2.md)**: the whole system from the start, with 36 screenshots: the system administrator adds an academy administrator, who creates users, the academic year, a class, a quiz and homework; the student does the work; it is marked; the student and the parent see the results.
 - **Reviewing the latest changes?** Follow [Review steps](#review-steps) below.
 
 ## Review steps
@@ -41,7 +41,7 @@ academy is **Thamarai Achievers Academy**.
 | 10 | Academy administrator | **Marking** → **Start marking**: give the written answer marks, **Save marks**; then mark the homework with points and feedback | The total appears (for example 6 / 6); the page ends with "Nothing is waiting to be marked". |
 | 11 | The student, then the guardian (http://localhost:5170 → **Parent Login**) | Open results and homework | Both see the same marks and the homework feedback. |
 
-Screenshots of steps 4 to 10 are in [doc2.md](doc2.md). Automated checks: `cd api && npm test`,
+Every step, with a screenshot of each screen, is in [doc2.md](doc2.md). Automated checks: `cd api && npm test`,
 `npm run test:integration` (needs `TEST_DATABASE_URL`), and `npm test` in `admin-web`,
 `student-web` and `guardian-web`. At the time of writing: 25 API unit tests, 181 integration
 tests and 144 portal tests, all passing.
