@@ -2,7 +2,11 @@
 
 A multi-tenant learning management system for Thamarai Achievers Academy, built as five separate projects plus a database.
 
-**Start with [docs/GUIDE.md](docs/GUIDE.md)**: how to run it, every user's flow, managing the website, security, settings, deployment and troubleshooting. **What to do next** (before going live, and features to build) is in [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md). **Changing the code?** Follow [docs/CONVENTIONS.md](docs/CONVENTIONS.md): folder layout, API and frontend rules, and the checks to run before every commit. **Installing it?** Follow [Installation](#installation) below.
+**Guides:**
+
+- **Installing it?** Follow [Installation](#installation) below.
+- **[docs.md](docs.md)**: running a second, separate Docker stack (`lms2`), the addresses and demo accounts, and how the system administrator manages academies and their administrators.
+- **[doc2.md](doc2.md)**: step-by-step walkthrough with screenshots for an academy administrator: sign in, create teachers, students and parents, link a parent to a child, set up the academic year and subjects, and build a class.
 
 | Folder | What it is | Docker service | Local URL |
 |---|---|---|---|
@@ -15,7 +19,7 @@ A multi-tenant learning management system for Thamarai Achievers Academy, built 
 
 Students and parents sign in on the website's login page and are sent to their portal; staff sign in on the administration portal. Each project has its own `package.json`, lock file, `node_modules`, Dockerfile, environment file and tests. Nothing is shared at build time.
 
-**Status:** all nine phases are built; the API is version 1.0.0. What each phase delivered, how it was checked and what it leaves out is in [docs/phase-reports/](docs/phase-reports/), ending with the release report [phase-9.md](docs/phase-reports/phase-9.md). The design is in [docs/architecture.md](docs/architecture.md); deployment, backups and restores are in [docs/deployment.md](docs/deployment.md).
+**Status:** all nine phases are built; the API is version 1.0.0.
 
 ## What it does
 
@@ -144,6 +148,10 @@ docker compose start         # start again
 docker compose down          # remove the containers; the database and uploads are kept
 ```
 
+To run a second, completely separate copy with its own empty database, use the project name
+`lms2` (`docker compose -p lms2 up -d`, then seed it). Only one stack can run at a time because
+they share ports. See [docs.md](docs.md).
+
 ### Start again with a fresh database
 
 This deletes every record and uploaded file. Back up first:
@@ -220,7 +228,7 @@ cd admin-web && npm test              # likewise student-web, guardian-web, welc
 
 ## Production
 
-`docker-compose.prod.yml` adds an nginx reverse proxy with TLS, publishes only ports 80 and 443, keeps Postgres on an internal network, and runs migrations as an explicit step. [docs/deployment.md](docs/deployment.md) covers the first deployment, upgrades, rollback, backups (`infrastructure/scripts/backup.sh`) and restores (`infrastructure/scripts/restore.sh`).
+`docker-compose.prod.yml` adds an nginx reverse proxy with TLS, publishes only ports 80 and 443, keeps Postgres on an internal network, and runs migrations as an explicit step. Backups: `infrastructure/scripts/backup.sh`; restores: `infrastructure/scripts/restore.sh`.
 
 ## Repository layout
 
@@ -229,7 +237,8 @@ welcome-web/  admin-web/  student-web/  guardian-web/  api/     the five project
 infrastructure/nginx/      production reverse-proxy configuration
 infrastructure/scripts/    contract sync, backup and restore scripts
 storage/uploads/           uploaded media (git-ignored)
-docs/                      complete guide, architecture, deployment guide and phase reports
+docs.md                    second Docker stack (lms2), accounts, academy and administrator management
+doc2.md, doc2-images/      academy administrator walkthrough with screenshots
 docker-compose.yml         development stack
 docker-compose.prod.yml    production stack
 ```
