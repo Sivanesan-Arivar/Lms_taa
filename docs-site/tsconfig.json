@@ -1,0 +1,8 @@
+{
+  "extends": "@docusaurus/tsconfig",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "types": ["docusaurus-theme-openapi-docs", "node"]
+  },
+  "exclude": [".docusaurus", "build", "node_modules"]
+}

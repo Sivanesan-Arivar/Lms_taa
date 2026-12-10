@@ -1,0 +1,70 @@
+---
+id: change-or-move-a-lesson
+title: "Change or move a lesson"
+description: "Signed-in academy administrators and teachers only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header."
+sidebar_label: "Change or move a lesson"
+hide_title: true
+hide_table_of_contents: true
+api: eJztWN1v2zYQ/1cO97IWUGwly1ZEexjaIEOHdWtQZ8CAwKjP4tliQ5EaSTn1DP3vAynJ3+nH1oeiSB4cm7zj3f3ug7xboae5w+wWL01tHTscJyjY5VZWXhqNGY7kXLM4kRooJ8HlEkiUUkvnLXljHZAW4Jnygq0Do9UygXvpC6nBFywtmPs16wBGHKgLhsvRm1/AmzvWMLOmjGuOnZNGQ8sKk79OAtXJTaCaQMEk2A4wQcd5baVfYna7wo7p0pg7yZjdjptxghVZKtmzdZFGU8mYoRSYoAxGVeQLTNDy37W0LDDztuYEXV5wSZit0C+rwOG8lXqOCc6MLcljhnUtBTZBRmBm518YsQwc+2flRnvWPmxRVSmZUwB0+M4FVFeHosz0HeceE6ysqdh6yS7uSq/4mEal1K9Yz32B2WmCJb1f//oxbXbEH3BuaM/SNA3UlXGy9feaXGrPc7atJFnWZS+n/X6Rps9OLy7Ofjh/dp5eXJw28S+g4iqjXav8WZqGf3sBVec5O4dfDCJB/hOopDjEokkewvdDCB7HS9fllG3YnEnV+a7dIWtpGSLPc+n+s6JtDB/ZKGXJN3HxyKaT//CLpd/Rp9e02U6A2zY7opStM7dPGCdIQkS7SV1v6Twj5bg5el4L7wbMLeh6oD527O6p0dkf1aRJ8PxY7N0UDF3egnSgjYcFqajpFwpGttbYj5PlRjzgTXaO5sf3BHuS6n+EVix7nyd1D/6ucPb0nxkS0epP595lbpH9MM86n/EqUvehcHoYCn8YDy7ebSD1o/+/bf9/f9z/pJS5ZwEzY8EX0oE1ihOIv3aeKNJBKZ1r78/HSPmGI+X8WKSAq/MCLOfGiv51mpNSbL9z/dv2MTC+6cA4uzjymjAGStLL/knxBd+0jzHwtcVANM8XRrTtYx70b4HAoWLnjHbDlRRN7E/tom89a6sww8L7KhsOlclJFcb57DxN0yFVcrg4xf2O+1WgAsELVqYqWXt4fv0rhpazb3xHIYpaX+y1vxuXVvI3Xvb9bt5u910EqtK97Tjfxnb+QImX3levtVqum/L2CHDsYbqE69ejGxhS7YuhMnOpB3BFeQGVsZ4UFORAehda/wwmB8Imye6i87Vg7feX5zVZIUlPBjF+Qgq92fTcV++prLrWrXPWusNdJ+FmadOxhX5X6pnZ5nz1+yiCnGBwXIvA6SAdpAe4jAqyLGBK+V0YZcy6t8LWTEQanUBnUhyO9HZ06LgBdC0wrJtlIMswWUHobqCZwBMlnXdAQsCkZE+Tpz/BjKSq7YY2BnIGKwjpkECXDQl06f0zNNBMBnC1YLvs764pK6PnDrwBo7m/urLWhG68Ix142p3LrEdAnWsS0Lxgu6HoCmAS7aVempkBaeMLttuHk3b3HDAMUyI4T88HXUftS4o1sovRy4L0nMNjrDQLBoI2y/Y9stry9lc4q+rS0fN7P6wUSR2MjUWhr6O32JUPTDCTIpSmUCLCxmo1Jcd/WtU0Yfnvmm0Yeo0TXJCVNA2xe7tCIV34LtbV60GAnrzpKuFTeEi3vn7oUDwWpOrwCxO842U7QmvGTYKtgVF6u3HZyjjppgY948Ed2CQ9x/M858p/kHa8VXOvn99cvsQEp928rYxXH1q6D4M8um+1NNHoWBnj2goV6XkdLyVsDw21JBSu3WJ5F4tl9yWYdRSHY3WztSZ8BtuOsq1WbTlumjV9u/UgR4fvGvYARtM0/wKOPYjo
+sidebar_class_name: "patch api-method"
+info_path: developer/api-reference/lms-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Change or move a lesson"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"patch"}
+  path={"/lessons/{id}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Signed-in academy administrators and teachers only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./change-or-move-a-lesson.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./change-or-move-a-lesson.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./change-or-move-a-lesson.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

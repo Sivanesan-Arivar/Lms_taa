@@ -1,0 +1,70 @@
+---
+id: add-a-student-to-a-class
+title: "Add a student to a class"
+description: "Signed-in academy administrators only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header."
+sidebar_label: "Add a student to a class"
+hide_title: true
+hide_table_of_contents: true
+api: eJztWG1v2zYQ/isHYsBagLKdxEkT9cOQdilWrFuLOgMGGF59Fk8WG4pUScqpoeq/D9SLY8duuwH7MATRB9ki70Tdc8eHfFgxj0vH4im7TFBQLhNw5KOyYDPOBLnEysJLo1nMJnKpSURSAzama0CRSy2dt+iNdWC0WnO4lT6TGnxG0oK53VgPYEJahHZ4OXn/Cry5IQ2pNXnT5sg5aTS0rjD/MwpW0XWwmkNGKMgOGGeOktJKv2bxtGKd00tjbiSxeDqrZ5wVaDEnT9Y1NhpzYjGTgnEmQxwF+oxxZulTKS0JFntbEmcuyShHFlfMr4vg4byVesk4S43N0bOYlaUUrA5jBGdy/oUR6+Bx/12J0Z60D11YFEomGDAcfnQByGp/KLP4SIlnnBXWFGS9JBd6c8oXZF0mi9fi+x8WIveebIjxryfTUXSBUXoZvZpV53W0/Tiuo+lRdD7bbjupo+n5BS4uX+w1bz0eHddfRt0VHbj115e0u6IDt/56+gOr6+08THcDntV12+8Ko12LyPHoKPzsFubPRtNz0AZ62GvOxqPRvuF1RtBlDqQDbTysUDXQ/UcZI2uN/b5ZYgTtJ7TmLCfncHm4T5BHqdxWH1qL61DWnnL3/VGbwv93o97LTzd1evsZZyiEDEiherc1VorKUX3fu4n6n3vvOrfIftuHMy+9Ct9/1Vi3BTQ+VDO/Gw+uITSQ+jH/Dzv/J4fzj0qZWxKQGgs+kw6sUcShedpZpKSDXDrXku5jpTzgShkfqhRwZZKBpcRY0e9PElSK7I+u3908FsaDLozjiwO7CWMgR73utxTusQYebg004fnMiCAgjPPtbjtjMRsmCp0jN6ykqIfOl4J0UwuO7KoXIaVVLGaZ90U8HCqToMqM8/F4NBoNsZDD1RG7L7feBCsQtCJlipy0h8t3r1kQH70EmoRqanNyTwjdpbaQv9K6Vz5J2817TaRy96Hz/NBoub2P+MX74q1W6408a18RNCIs1vDu7eQahlj6bKjMUuoBXGGSQWGsRwUZOpDeBREYw3xvsDnfbeygu9+8LNEKiXo+aOooTKX3d+rr6jPmhaJ9tcROUjw/Tc/G0emzo2fR+PTsOFqcpEl0nFycnaRnZ5jiWahaqVPTINbl/M1vkwZpzkL2WhiOBqPBaA+cSYaWBCwwuQnKNu02DluqWBrNoYsLUAvog+kgcgOYlElCzsFG5gBagnkFAj1CPYcnSjrvAIWAeU4e50+fQ4pSlfbOtqnqGCoIc4NDNzU4dHP9J6ihng/gakV23S9kC1JGLx14A0ZTv47FbQidwJcOPO7K9M0hQJcfDppWZO8sOjbkTbzYj2ZSQG18Rnb75ajdLQUMw6EBjEfjQchImF85NoTZFeqlCK/qgfQGEJpZdz8l1R0B/0+OK7p56OmzHxYKpQ4BNmzQE+mUdQTCOIsbLbrhkBlngSaCTVUt0NEfVtV1aP5Ukg1HIDPOVmglLkLpTismpAv/xYbJvgrPk/cdKz6Fr31mzyE6EMgKVRmeGGc3tG4PVOpZzVkbazN62/GyHSO6Du53jnvrYc17j8skocJ/03a2xb+BdRhni+7wJW9WQWbxNpzq4G37kaaJuSHHpq1iCvWybNYn1r4z0Engrl2+vGn4svsTojoIwyHqbIMJ9xDaQbeqahm5rjf2bddXPTp4N6gHLOq6/htEbs+O
+sidebar_class_name: "post api-method"
+info_path: developer/api-reference/lms-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Add a student to a class"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/classes/{id}/students"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Signed-in academy administrators only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./add-a-student-to-a-class.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./add-a-student-to-a-class.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./add-a-student-to-a-class.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

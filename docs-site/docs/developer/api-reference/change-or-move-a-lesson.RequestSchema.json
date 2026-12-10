@@ -1,0 +1,1 @@
+{"title":"Body","body":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":160},"content":{"type":"string","maxLength":20000},"position":{"type":"integer","minimum":1,"maximum":9007199254740991}}}}}}}

@@ -1,0 +1,70 @@
+---
+id: mark-a-submission
+title: "Mark a submission"
+description: "Signed-in academy administrators and teachers only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header."
+sidebar_label: "Mark a submission"
+hide_title: true
+hide_table_of_contents: true
+api: eJztWN1v2zYQ/1cO97IWYGyny8u0h6EtMqxYv1BnwIDAqM/S2WJDkSpJOfEM/e8DKcmWv5J260NR5CWRyTse73cfJH9r9LRwmFzjOM2NUaDknHEiMGOXWll6aTQmOJYLzdmZ1EApZVysgLJCaum8JW+sA9IZeKY0Z+vAaLUScCt9LjX4nKUFc7tRHcCYg3TO8HL84Xfw5oY1zK0p4phj56TR0KjC9O+zIHV2FaSmkDNlbAco0HFaWelXmFyvsVV6acyNZEyuJ/VEYEmWCvZsXZTRVDAmKDMUKINTJfkcBVr+XEnLGSbeVizQpTkXhMka/aoMGs5bqRcocG5sQR4TrCqZYR1sBGV2/oXJVkFjf63UaM/ahykqSyVTCoAOP7mA6vrQlJl94tSjwNKakq2X7MJsaaT2ricntecFWxQYolBUBSYjgQXdNd/no9GoFjhnzmaU3hzzpaC716wXPsfkIkjXfSCuO4uTum5mXGm0azbzbDQK//YSpEpTdg6/mcsZ+S+Qktmhb7VAz3f+6MRcKg4TulKKZuG7idP9VprMObJcIQu+ioNHJp38h1+sPPfjpqtixhb30Y4Gesv1lScCKctkAJHU+96+5qQc1wJlQYsdI2QtrUKSey7cf8bwhNN7O4/VFEUf2GcApJoV0nvOnh8PjiLftzgzRjHpMLPN/xOB63C9L+drgQtLWWf+xEq9+PkqaxP5fgALDsZdLstXx6GcV0q9PZVDXJBUDwO9Y6S3ZLfAw/AfhC1WSVsTmzTaDVMblE0Eevj20Nxi9XW7iDX+kEpQujjWcq5yhrb9gnSgjYclqejZN+pBbK2xD4ulJjvRHtg5Whyfy9iTVP+jbOPp9XVW93t8c/518g8GYlc7ev3l2rvKDbL36wj00of6xMso3aXC+WEqvDUeXLyigNSP8f+x4//z8fiTUuaWM5gbCz6XDqxRLCD+2rlpSgeFdK65Bj1myg+cKRfHMgVcleZgOTU26x4ZKSnF9ifXPVEeE+OHToxnvxy5TRgDBelVd6X4hk+Zxxz43nIguudzkwUWwLiISsQBh/H2G8kEN1zLrB7GW27kG+yyoxIqqzDB3PsyGQ6VSUnlxvn4kB5SKYfLc9xnUF4HKch4ycqUBWsPz9+/wkAhdETGOKRTE5Q9OmMb21L+yauOv0ib6e6phqpwH1vNj5GeOdjEH96X77RabUiWZglw7GG2gvfvxlcwpMrnQ2UWUg/gktIcSmM9KcjJgfQuUDkJTA+MTcXuYPsk2B9eVGQzSXo6iIkUaunDlkO5vKOibJ7o3Ztv1H/T9fJT6rmJ0LTRff1mHCEVGMLU+Hs+GA1GByiMc7KcQVgxEFHz9orQY7Sk0QJaByK11e26xcINoCU8YEONAFmG6RrCowbqKTxR0nkHlGUwLdjT9OmvMCepKruVjfmbwBpCFQhoi0BAW9W/QQ31dACXS7ar7siasTJ64cAbMJq7EytpXGjJOenA0y6rtiHw2kAI0Lxku5Vo+56I/lJnzcyBtPE52/7ipN0tBwwDxwcXo4tB80p3viC9ZUzwDdkbINjW1H4s1tse+z1yjG3ZhYfysFQkIxkRi79rnNfYaxgoMInvz6ZnTASGthCE1usZOf7LqroOw58rtoG4nAhckpUNDXG9xky68J1tWtdJsJ58aNvgUzi1z65n6NAwlqSq8AsF3vCqoUHrSS2wcTZabyZeNjbOWiKqUzw4AGvRaTxPUy79vbKTXsMNXQYFzlrKtIjHHlq6DVws3TabNNHn2Azj2BoV6UUVDyRs1gztI/Sq3f54E/tj+xG8OgrDsVbZOBP+BteOqq3XTQeu6418M3VSo4V3g3rAoq7rfwGDxCoM
+sidebar_class_name: "post api-method"
+info_path: developer/api-reference/lms-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Mark a submission"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/submissions/{id}/grade"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Signed-in academy administrators and teachers only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./mark-a-submission.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./mark-a-submission.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./mark-a-submission.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

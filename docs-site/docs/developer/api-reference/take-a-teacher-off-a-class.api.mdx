@@ -1,0 +1,70 @@
+---
+id: take-a-teacher-off-a-class
+title: "Take a teacher off a class"
+description: "Signed-in academy administrators only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header."
+sidebar_label: "Take a teacher off a class"
+hide_title: true
+hide_table_of_contents: true
+api: eJztV21v2zYQ/iuH+7IWYG23y5epH4agzbBiXVvUGTAgMOqzeLbYUKTKo5wZgv77QL04dpysGzAMQ9AvtkQ9x3vlw7sGI20Esys8z0lzaXLBhULNkgdTReMdZjg3G8f6mXFAHWgHpEvjjMRA0QcB7+xOwY2JhXEQCzYB/M0ePYE5O53W4dX8408Q/TU7WAdfdmvCIsY76EVh+fuzhHp2mVBLKJg0hwkqFM7rYOIOs6sGB6FX3l8bxuxq0S4UVhSo5MhBOoyjkjFDo1GhSX5UFAtUGPhLbQJrzGKoWaHkBZeEWYNxVyUJicG4DSpc+1BSxAzr2mhsW7XftORyxUEKU73597ZfJGGpvBOWhH8xO0t/x8l47R2/BOch9y6yi9gqPJs9PwW+8xGkyxwYhwpHfNYgVZU1OSXg9LMkdHNqpl995jyiwir4ikM0vVEcgg9fh+Ve86nPrcKSRWhz/zfNkYyVg28UAu1SgCOX8nWtXQr+mdb2MGNXYxJH/EIhaW1SpMh+ONC1Jivc3pXuvP770sfCfWT/WkZhNNEm+y86dNuZcDb7/v78k7X+hjWsfYBYGIHgLSvo3o5OoxEojUhfl98q5RFXyj2U8s6D1HkBgXMf9EjEOVnL4TsZafxbYTzqwnjxw2lhXHoPJbkdJB0sUb7VwOOtgc69WHiNGWq2HJMJfSRwmlsSYZk2RrfTyJQXHGTaHLZBbdejhe3YftXBYoZFjFU2nVqfky28xOxsNptNqTLT7XO822i+TSjQvGXrq5JdhPMPbzD1RWPzN0/l1SfpTgt4m+vK/MK7sSnL+89qbNxsKZ8GyU9dF3tixM8xVu+d3e0b034LEI6w2sGH9/NLmFIdi6n1G+MmcEF5AZUPkSwUJGCipPY3g+WJsqU6XpRYa3bx7vKmpqANueWkKyzj1r5zcMjZ21/nXWAUpmD3Vj+fzCazE1/mBQXWsKL8OrXg6+HiP2jfjXcKBjOAnIZR9+CRTGBe5zmLwL43BQoMywY0RYJ2CU+skShAWsOy5EjLpy9hTcbW4RbbVWUGDaTaVjCUtoLhrP4ILbTLCVxsOezGi2jF1ruNQPTgHY/3UNa7MEwiRiDS8Tyxn1aGcCpwvOVwixjYTHX+0qjNr4GcjwWHw83JyQ2nGKbpBs5mZ5PEA5WXWFJHeENdXdI1A8FwNMCv10DQnZq7SWluKfR/MlkNByfyH3FaWTIuudgd35EKr3AgAFSYdQPVyAFp4WgYWihM5zzJNM2KhH8Ltm3T8peaQ5reFgq3FAytUjFfNaiNpGe956YHw/Xk48BzT+Ehs0cScIkBtmTr9IYKr3nXz4JpiPsPNR7Fpl20Cvu4d573kPM85yoeCJ/cq4kB99z8+uLtxeUFKkwcdMx71x3vDQ9Jwb223UeBvSXpN8XnXrGm6Zm1bff4/tODEoOn++AnR9q2/RNfmrZh
+sidebar_class_name: "delete api-method"
+info_path: developer/api-reference/lms-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Take a teacher off a class"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"delete"}
+  path={"/classes/{id}/teachers/{membershipId}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Signed-in academy administrators only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./take-a-teacher-off-a-class.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./take-a-teacher-off-a-class.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./take-a-teacher-off-a-class.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

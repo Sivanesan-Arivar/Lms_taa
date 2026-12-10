@@ -1,0 +1,8 @@
+# Docusaurus build output and caches
+.docusaurus/
+build/
+node_modules/
+
+# Playwright run output (the screenshots themselves live in static/img/screens and are committed)
+screenshots/.results/
+screenshots/.auth/

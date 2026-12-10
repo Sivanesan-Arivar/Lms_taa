@@ -1,0 +1,70 @@
+---
+id: remove-a-student-from-a-class
+title: "Remove a student from a class"
+description: "Signed-in academy administrators only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header."
+sidebar_label: "Remove a student from a class"
+hide_title: true
+hide_table_of_contents: true
+api: eJztV21v2zYQ/iuH+7IWYGy3y5epH4aizbBiXVvUGTAgMOqzeLbYUKTKo5wZgv77QL04dpysGzAMQ9AvtkQ9x3vlw7sGI20Esyt8mZPm0uQgHM/qChcKNUseTBWNd5jh3Gwc6zPjgDroDkiXxhmJgaIPAt7ZnYIbEwvjIBZsAvibPXoCc3Y6rcOr+cefIPprdrAOvuzWhEWMd9CLwvL3s4Q6u0yoJRRMmsMEFQrndTBxh9lVg4PQK++vDWN2tWgXCisKVHLkIB3GUcmYodGo0CQ/KooFKgz8pTaBNWYx1KxQ8oJLwqzBuKuShMRg3AYVrn0oKWKGdW00tq3ab1pyueIghane/HvbL5KwVN4JS8I/n52nv+NkvPaOX4DzkHsX2UVsFZ7Pnp0C3/kI0mUOjEOFIz5rkKrKmpwScPpZEro5NdOvPnMeUWEVfMUhmt4oDsGHr8Nyr/nU51ZhySK0uf+b5kjGysE3CoF2KcCRS/m61i4F/0xre5ixqzGJI36hkLQ2KVJkPxzoWpMVbu9Kd17/felj4T6yfy2jMJpok/0XHbrtTDiffX9//slaf8Ma1j5ALIxA8JYVdG9Hp9EIlEakr8tvlfKIK+UeSnnnQeq8gMC5D3ok4pys5fCdjDT+rTAedWE8/+G0MC69h5LcDpIOlijfauDx1kDnXiy8xgw1W47JhD4SOM0tibBMG6PbqcRas4sybQ7boLbr0cJ2bL/qYDHDIsYqm06tz8kWXmJ2PpvNplSZ6fYZ3m003yYUaN6y9VXJLsLLD28w9UVj8zdP5dUn6U4LeJvryvzCu7Epy/vPamzcbCmfBslPXRd7YsTPMVbvnd3tG9N+i9Qdw2oHH97PL2FKdSym1m+Mm8AF5QVUPkSyUJCAiZLa3wyWJ8qW6nhxiOTd5U1NQRtyy0lXWMatfefgkLO3v867wChMwe6tfjaZTWYnvswLCqxhRfl1asHXw8V/0L4b7xQMZgA5DaPuwSOZwLzOcxaBfW8KFBiWDWiKBO0SnlgjUYC0hmXJkZZPX8CajK3DLbarygwaSLWtYChtBcNZ/RFaaJcTuNhy2I0X0YqtdxuB6ME7Hu+hrHdhmESMQKTjeWI/rQzhVOB4y+EWMbCZ6vylUZtfAzkfCw6Hm5OTG04xTNMNnM/OJ4kHKi+xpI7whrr6yKXfMtA+lp02gu7g3M1Lc8ui/5Phajg7kf+I08qSccnL7gSPbHiFAwegwqybqUYaSAtH89BCYTrqSaZpViT8W7Btm5a/1BzSALdQuKVgaJXq+apBbSQ96z09PRiuJx8HqnsKD5k98oBLJLAlW6c3VHjNu34cTHPcf6jxKDbtolXYx73zvIe8zHOu4oHwydWaSHBPz68v3l5cXqDCREPH1HfdUd/wkBTca9t9LNhbkn5TfO4Va5qeXNt2j+8/PSgxeLoPfnKkbds/AVEouk8=
+sidebar_class_name: "delete api-method"
+info_path: developer/api-reference/lms-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Remove a student from a class"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"delete"}
+  path={"/classes/{id}/students/{membershipId}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Signed-in academy administrators only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./remove-a-student-from-a-class.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./remove-a-student-from-a-class.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./remove-a-student-from-a-class.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

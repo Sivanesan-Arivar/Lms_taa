@@ -12,6 +12,7 @@ when a rule changes, change it here in the same commit.
 | `student-web/` | Student portal | API only |
 | `guardian-web/` | Parent (guardian) portal | API only |
 | `welcome-web/` | Public website, Student/Parent login, admission form | API only |
+| `docs-site/` | Documentation website (Docusaurus); screenshots captured from the running app by Playwright. See [docs-site/README.md](../docs-site/README.md) | Nothing at run time |
 | `infrastructure/` | Reverse proxy, contract sync, backup and restore scripts | — |
 | `docs/` | Guide, architecture, deployment, next steps, these rules; `docs/reference/` holds the original requirements and UI reference | — |
 
@@ -108,7 +109,8 @@ every request; menus only hide what would be refused.
    Windows). API integration tests: `npm run test:integration` with `TEST_DATABASE_URL` set.
 2. `node infrastructure/scripts/sync-contracts.mjs --check`.
 3. Update `docs/GUIDE.md` when a screen or flow changes, and `docs/NEXT-STEPS.md` when a planned
-   item is done.
+   item is done. When a screen changes, also update its page in `docs-site/docs/` and re-run
+   `npm run screenshots` in `docs-site/`; when a route changes, run `npm run openapi` there.
 4. Commit messages follow Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`).
    Work happens on `dev`; `main` is updated through a pull request.
 5. Never commit `.env`, uploads, backups or database dumps.

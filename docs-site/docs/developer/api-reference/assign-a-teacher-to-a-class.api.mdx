@@ -1,0 +1,70 @@
+---
+id: assign-a-teacher-to-a-class
+title: "Assign a teacher to a class"
+description: "Signed-in academy administrators only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header."
+sidebar_label: "Assign a teacher to a class"
+hide_title: true
+hide_table_of_contents: true
+api: eJztWG1v2zYQ/isHYsBagLKdxEkT9cOQdilWrFuLOgMGGF59Fk8WG4pUScqpoeq/D9SLY8duuwH7MATRB9ki73i8Fz7kw4p5XDoWT9llgoJymTg240yQS6wsvDSaxWwil5pEJDVgI7QGFLnU0nmL3lgHRqs1h1vpM6nBZyQtmNuN9AAmpEVoh5eT96/AmxvSkFqTN22OnJNGQ6sK8z+jIBVdB6k5ZISC7IBx5igprfRrFk8r1im9NOZGEouns3rGWYEWc/JkXSOjMScWMykYZzL4UaDPGGeWPpXSkmCxtyVx5pKMcmRxxfy6CBrOW6mXjLPU2Bw9i1lZSsHqYCMok/MvjFgHjftjJUZ70j50YVEomWCI4fCjC4Gs9k2ZxUdKPOOssKYg6yW50JtTviDrMlm8Ft+fWPDce7LBx7+eTEfRBUbpZfRqVp3X0fbnuI6mR9H5bLvtpI6m5xe4uHyx17z1eXRcfxl1T3Tg1T9f0u6JDrz65+kPrK638zDddXhW122/K4x2bUSOR0fhZ7cwfzaanoM20Ie95mw8Gu0LXmcEXeZAOtDGwwpVE7r/KGNkrbHfF0uMoP2E1pzl5BwuD/cJ8iiV2+pDa3EdytpT7r5vtSn8f2f1Xn66pdPLzzhDIWSIFKp3W7ZSVI7q+9qN1/9ce1e5jey3dTjz0qsw/6tGui2g8aGa+d14cA2ggdSP+X/Y+T85nH9UytySgNRY8Jl0YI0iDs3XziYlHeTSuRZ0HyvlAVfK+FClgCuTDCwlxor+fJKgUmR/dP3p5rEwHnRhHF8cOE0YAznqdX+kcI818HBroHHPZ0YEAmGcb0/bGYvZMFHoHLlhJUU99IRJFqhHYCp21ZOQ0ioWs8z7Ih4OlUlQZcb5eDwajYZYyOHqiN2nW2+CFAhakTJFTtrD5bvXLJCPngJNQjW1OblHhO5SW8hfad0zn6Tt5j0nUrn70Gl+aLjc3iR+8b54q9V6Q8/aIcCRh8Ua3r2dXMMQS58NlVlKPYArTDIojPWoIEMH0rtAAmOY7xmb891G50tB2t9vXpZohUQ9HzR1FJbS+zv2dfUZ80LRPltiJymen6Zn4+j02dGzaHx6dhwtTtIkOk4uzk7SszNM8SxUrdSpaSLW5fzNb5Mm0pyF7LVhOBqMBqO94EwytCRggclNYLZpd3DYYsXSaA6dX4BaQO9MFyI3gEmZJOQcbGgOoCWYVyDQI9RzeKKk8w5QCJjn5HH+9DmkKFVp72Sbqo6hgrA2OHRLg0O31n+CGur5AK5WZNf9RrYgZfTSgTdgNPX7WNy60BF86cDjLk3fXAJ0+eGgaUX2TqJDQ974i701kwJq4zOy24OjdrcUYhguDWA8Gg9CRsL6yrEBzK5QL12wCwjd8gqTRmgW3v2sVHcY/D+5seiWoqfPflgolDr42ABCj6VT1mEI4yxu6OgGRmacBaQIMlW1QEd/WFXXoflTSTbcgsw4W6GVuAjVO62YkC78Fxsw+2p4nrzvgPEpfG2aPYzogCErVGX4Ypzd0Lq9U6lnNWetr431tuNlayO6Dup3intbYs17jcskocJ/U3a2BcEBeBhni+7+JW82QmbxNlzs4G07SdP43OBj01YxhXpZNlsUa8cMiBLgaxcybxrI7P4Erw6G4RB6ts6Ed3DtoFpVtaBc1xv5tuurGl14N1EPsajr+m+JLM5e
+sidebar_class_name: "post api-method"
+info_path: developer/api-reference/lms-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Assign a teacher to a class"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/classes/{id}/teachers"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Signed-in academy administrators only, within their own academy. Send the CSRF token from the session in the `X-CSRF-Token` header.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./assign-a-teacher-to-a-class.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./assign-a-teacher-to-a-class.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./assign-a-teacher-to-a-class.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      
