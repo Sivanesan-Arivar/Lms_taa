@@ -14,6 +14,7 @@ year, and only existing students and teachers can be put in it).
 | 3 | Users → Guardian links | The parent can see their child |
 | 4 | Academic Setup | Academic year 2026/27 and the subject Mathematics |
 | 5 | Classes | Class Grade 10 A with its student and teacher |
+| 6 | Marking | The student's exam answer and homework marked, with feedback |
 
 ---
 
@@ -119,6 +120,42 @@ teacher* and press **Assign**. A teacher sees and teaches only the classes they 
 The class list now shows each class with its year, number of students and teachers.
 
 ![Classes with students and teachers](doc2-images/13-classes-done.png)
+
+## 6. Marking
+
+**Marking** collects everything students have handed in that needs a teacher. Choice
+questions in exams and quizzes are marked automatically when the student hands in; written
+answers and homework wait here.
+
+For this check, a quiz *Maths quiz 1* (one multiple-choice question worth 2, one written
+answer worth 4) and a homework *Homework: prime numbers* (10 points) were set for Grade 10 A,
+and Arjun took the quiz and handed in the homework.
+
+The page shows how much is waiting, with **Start marking** to go straight to the first piece,
+and one row per quiz and per homework.
+
+![Marking page with work waiting](doc2-images/14-marking.png)
+
+**A written exam answer**: only the answers that need a teacher are shown (the choice
+question already has its 2 marks). Type the marks or use **Full marks** / **0**, then **Save
+marks**, or **Save and mark next** to move to the next student. The total updates at once
+(here 6 / 6) and the attempt changes to *Marked*.
+
+![Marking a written answer](doc2-images/15-mark-answer.png)
+
+**Homework**: read what was handed in, give points (up to the homework's maximum) and
+optional feedback, then **Save mark**.
+
+![Marking homework](doc2-images/16-mark-homework.png)
+
+When everything is done the page says **Nothing is waiting to be marked** and each row shows
+*All marked*.
+
+![Everything marked](doc2-images/17-marking-done.png)
+
+The student sees the result straight away: Arjun's quiz shows *Marked, 6 / 6* with the answer
+key, and his homework shows 10 points and the feedback. A parent linked to him sees the same
+results in the parent portal.
 
 ## What each person can do now
 
